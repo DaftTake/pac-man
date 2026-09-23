@@ -3,6 +3,7 @@ from typing import Any, Dict, List, TypedDict
 class DefaultLevel(TypedDict): # make new typehint for my mypy. was List[Dict[str, int]]
     width: int
     height: int
+    pacgum: int
 
 DEFAULT_HIGHSCORE_FILENAME: str = "highscores.json"
 DEFAULT_SEED: int = 42
@@ -15,7 +16,7 @@ DEFAULT_POINTS_PER_GHOST: int = 200
 
 
 DEFAULT_LEVELS: List[DefaultLevel] = [
-    {"width": 21, "height": 21},
+    {"width": 21, "height": 21, "pacgum": 42},
 ]
 
 

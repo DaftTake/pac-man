@@ -9,7 +9,7 @@
   "points_per_ghost": 200,
 
   "levels": [
-    { "width": 21, "height": 21, "pacgum": 42 },
-    { "width": 25, "height": 25, "pacgum": 60 }
+    { "width": 21, "height": 16, "pacgum": 42 },
+    { "width": 25, "height": 51, "pacgum": 60 }
   ]
 }

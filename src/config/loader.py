@@ -2,6 +2,14 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Any, Dict, List
+from .defaults import (
+    DEFAULT_CONFIG,
+    MIN_LEVELS,
+    LEVEL_GROWTH_FACTOR,
+    MIN_LEVEL_SIZE,
+    MAX_LEVEL_SIZE,
+)
+from typing import Optional
 
 # walid bla manhtaj naxreh data class :)
 # na9der ndirl level = LevelConfig(width=walid, height=moussa) 
@@ -23,9 +31,8 @@ class GameConfig:
     points_per_ghost: int
     levels: List[LevelConfig] = field(default_factory=list)
 
-# had ster field(default_factory=list) fiels hia func men dataclass
+# had ster field(default_factory=list) fiels hia funt men dataclass
 # darnaha hitach ghadi yatra error ila darna empty list like [] hitach "[]" mutable
-# ou ila 9adina bzf dail objects men GameConfig 
 
 class ConfigLoader:
     def __init__(self, path: str) -> None:
@@ -74,3 +81,152 @@ class ConfigLoader:
             if not stripped.startswith("#") and not stripped.startswith("//"):
                 result += line
         return result
+
+    def _merge_with_defaults(self, raw: Dict[str, Any]) -> Dict[str, Any]:
+
+        result: Dict[str, Any] = {}
+
+        for key, default_value in DEFAULT_CONFIG.items():
+            if key == "levels":
+                continue  # handled separately by _validate_levels
+
+            value = raw.get(key, default_value) # if key in raw ok gevme value of him if not,take default_value
+
+            if not self._is_valid_scalar(key, value, default_value):
+                self.warnings.append(
+                    f"Invalid or missing '{key}', using default "
+                    f"({default_value})."
+                )
+                value = default_value
+
+            result[key] = value
+
+        return result
+
+    def _is_valid_scalar(
+        self, key: str, value: Any, default: Any
+    ) -> bool:
+
+        if isinstance(default, int) and not isinstance(default, bool):
+            if not isinstance(value, int) or isinstance(value, bool):
+                return False
+
+        if isinstance(default, str):
+            if not isinstance(value, str):
+                return False
+
+        if key in {"lives", "level_max_time"} and value <= 0:
+            return False
+
+        if key.startswith("points_per_") and value < 0:
+            return False
+
+        if key == "seed" and value < 0:
+            return False
+
+        if key == "highscore_filename" and not value.strip():
+            return False # we shoud handle more detais here.
+
+        return True
+    # //////////////// levelss parts
+
+    def _validate_single_level(
+        self, entry: Any, index: int
+    ) -> Optional[LevelConfig]:
+
+        if not isinstance(entry, dict):
+            self.warnings.append(
+                f"Level #{index} is not a valid object, skipping."
+            )
+            return None
+
+        default = DEFAULT_CONFIG["levels"][0]
+
+        width = entry.get("width", default["width"])
+        if not isinstance(width, int) or isinstance(width, bool) or not (
+            MIN_LEVEL_SIZE <= width <= MAX_LEVEL_SIZE
+        ):
+            self.warnings.append(
+                f"Level #{index}: invalid 'width', using default "
+                f"({default['width']})."
+            )
+            width = default["width"]
+
+        height = entry.get("height", default["height"])
+        if not isinstance(height, int) or isinstance(height, bool) or not (
+            MIN_LEVEL_SIZE <= height <= MAX_LEVEL_SIZE
+        ):
+            self.warnings.append(
+                f"Level #{index}: invalid 'height', using default "
+                f"({default['height']})."
+            )
+            height = default["height"]
+        
+        pacgum = entry.get("pacgum", default["pacgum"])
+        if not isinstance(pacgum, int) or isinstance(pacgum, bool) or pacgum < 0:
+            self.warnings.append(
+                f"Level #{index}: invalid 'pacgum', using default "
+                f"({default['pacgum']})."
+            )
+            pacgum = default["pacgum"]
+
+        return LevelConfig(width=width, height=height)
+
+
+    def _validate_levels(self, raw_levels: Any) -> List[LevelConfig]:
+        levels: List[LevelConfig] = []
+
+        if isinstance(raw_levels, list):
+            for i, entry in enumerate(raw_levels):
+                level = self._validate_single_level(entry, i)
+
+                if level is not None:
+                    levels.append(level)
+        else:
+            self.warnings.append(
+                "Missing or invalid 'levels' array. Using default level."
+            )
+
+        if not levels:
+            default = DEFAULT_CONFIG["levels"][0]
+            levels.append(
+                LevelConfig(width=default["width"], height=default["height"])
+            )
+
+        return self._pad_to_minimum(levels)
+
+    def _pad_to_minimum(
+        self, levels: List[LevelConfig]
+    ) -> List[LevelConfig]:
+        while len(levels) < MIN_LEVELS:
+            last = levels[-1] # last level in list
+
+            new_width = int(last.width * LEVEL_GROWTH_FACTOR)
+            new_width = new_width | 1  # force odd numbers
+            new_width = min(new_width, MAX_LEVEL_SIZE)
+
+            new_height = int(last.height * LEVEL_GROWTH_FACTOR)
+            new_height = new_height | 1
+            new_height = min(new_height, MAX_LEVEL_SIZE)
+
+            levels.append(LevelConfig(width=new_width, height=new_height))
+
+        return levels
+
+    def load(self) -> GameConfig:
+        raw = self._read_raw()
+        merged = self._merge_with_defaults(raw)
+        merged["levels"] = self._validate_levels(raw.get("levels"))
+        return self._build_config(merged)
+
+    def _build_config(self, merged: Dict[str, Any]) -> GameConfig:
+        return GameConfig(
+            highscore_filename=merged["highscore_filename"],
+            seed=merged["seed"],
+            lives=merged["lives"],
+            level_max_time=merged["level_max_time"],
+            points_per_pacgum=merged["points_per_pacgum"],
+            points_per_super_pacgum=merged["points_per_super_pacgum"],
+            points_per_ghost=merged["points_per_ghost"],
+            levels=merged["levels"],
+        )
