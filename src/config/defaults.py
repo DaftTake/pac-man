@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, TypedDict
 
-class DefaultLevel(TypedDict): # make new typehint for my mypy. was List[Dict[str, int]]
+class DefaultLevel(TypedDict):
     width: int
     height: int
     pacgum: int
@@ -17,20 +17,24 @@ DEFAULT_POINTS_PER_GHOST: int = 200
 
 DEFAULT_LEVELS: List[DefaultLevel] = [
     {"width": 21, "height": 21, "pacgum": 42},
+    {"width": 23, "height": 21, "pacgum": 46},
+    {"width": 23, "height": 23, "pacgum": 50},
+    {"width": 25, "height": 23, "pacgum": 54},
+    {"width": 25, "height": 25, "pacgum": 58},
+    {"width": 27, "height": 25, "pacgum": 62},
+    {"width": 27, "height": 27, "pacgum": 66},
+    {"width": 29, "height": 27, "pacgum": 70},
+    {"width": 29, "height": 29, "pacgum": 74},
+    {"width": 31, "height": 29, "pacgum": 78},
 ]
 
 
 MIN_LEVELS: int = 10
-LEVEL_GROWTH_FACTOR: float = 1.10
 MIN_LEVEL_SIZE: int = 11
 MAX_LEVEL_SIZE: int = 51
 
 
-SUPER_PACGUM_COUNT: int = 4 # hadi ghadi tab9a constant.
-
-# darna had dict bach f lmarhala jaya dail loader f loader.py na9der nakhed defualt
-# configuration easy ou khalit hadouk les value bohdhom bach na9der nakhdem bihom menba3ed
-# bla manb9a ndir  config.lives == DEFAULT_CONFIG["lives"] .
+SUPER_PACGUM_COUNT: int = 4
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "highscore_filename": DEFAULT_HIGHSCORE_FILENAME,

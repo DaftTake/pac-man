@@ -5,7 +5,6 @@ from typing import Any, Dict, List
 from .defaults import (
     DEFAULT_CONFIG,
     MIN_LEVELS,
-    LEVEL_GROWTH_FACTOR,
     MIN_LEVEL_SIZE,
     MAX_LEVEL_SIZE,
 )
@@ -16,7 +15,8 @@ from typing import Optional
 @dataclass
 class LevelConfig:
     width: int
-    height: int 
+    height: int
+    pacgum: int 
 
 # hna dataclass ghadi tsahel 3lina lkhamda, accses-> obj.walid
 @dataclass
@@ -38,7 +38,7 @@ class ConfigLoader:
     def __init__(self, path: str) -> None:
         self.path = Path(path)
         self.warnings: List[str] = [] # darna hadi hitach khasna nkamlo men ba3ed
-        # na9raw had errors li 3andana ou ptab3ohom without stoping..
+        # na9raw had errors li 3andana ou natba3hom without stoping..
 
     def _read_raw(self) -> Dict[str, Any]:
         try:
@@ -49,9 +49,9 @@ class ConfigLoader:
                 f"Config file '{self.path}' not found. Using defaults."
             )
             return {}
-        except OSError as exc:
+        except OSError as e:
             self.warnings.append(
-                f"Could not read '{self.path}' ({exc}). Using defaults."
+                f"Could not read '{self.path}' ({e}). Using defaults."
             )
             return {}
 
@@ -83,15 +83,13 @@ class ConfigLoader:
         return result
 
     def _merge_with_defaults(self, raw: Dict[str, Any]) -> Dict[str, Any]:
-
         result: Dict[str, Any] = {}
 
         for key, default_value in DEFAULT_CONFIG.items():
             if key == "levels":
                 continue  # handled separately by _validate_levels
 
-            value = raw.get(key, default_value) # if key in raw ok gevme value of him if not,take default_value
-
+            value = raw.get(key, default_value)
             if not self._is_valid_scalar(key, value, default_value):
                 self.warnings.append(
                     f"Invalid or missing '{key}', using default "
@@ -170,7 +168,7 @@ class ConfigLoader:
             )
             pacgum = default["pacgum"]
 
-        return LevelConfig(width=width, height=height)
+        return LevelConfig(width=width, height=height, pacgum=pacgum)
 
 
     def _validate_levels(self, raw_levels: Any) -> List[LevelConfig]:
@@ -190,26 +188,32 @@ class ConfigLoader:
         if not levels:
             default = DEFAULT_CONFIG["levels"][0]
             levels.append(
-                LevelConfig(width=default["width"], height=default["height"])
+                LevelConfig(
+                    width=default["width"],
+                    height=default["height"],
+                    pacgum=default["pacgum"]
+                    )
             )
+
 
         return self._pad_to_minimum(levels)
 
     def _pad_to_minimum(
         self, levels: List[LevelConfig]
     ) -> List[LevelConfig]:
+        defaults = DEFAULT_CONFIG["levels"]
+
+        index = 0
         while len(levels) < MIN_LEVELS:
-            last = levels[-1] # last level in list
-
-            new_width = int(last.width * LEVEL_GROWTH_FACTOR)
-            new_width = new_width | 1  # force odd numbers
-            new_width = min(new_width, MAX_LEVEL_SIZE)
-
-            new_height = int(last.height * LEVEL_GROWTH_FACTOR)
-            new_height = new_height | 1
-            new_height = min(new_height, MAX_LEVEL_SIZE)
-
-            levels.append(LevelConfig(width=new_width, height=new_height))
+            default_level = defaults[index % len(defaults)]
+            levels.append(
+                LevelConfig(
+                    width=default_level["width"],
+                    height=default_level["height"],
+                    pacgum=default_level["pacgum"],
+                )
+            )
+            index += 1
 
         return levels
 

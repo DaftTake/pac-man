@@ -17,13 +17,13 @@ def main() -> None:
     # print(f"  seed={config.seed}, lives={config.lives}, "
     #       f"level_max_time={config.level_max_time}")
         
-    print("seed", config.seed)
-    print("filename", config.highscore_filename)
-    print("lives", config.lives)
-    print("time iv", config.level_max_time)
-    print("ghost", config.points_per_ghost)
-    print("normal_pacgum", config.points_per_pacgum)
-    print("super", config.points_per_super_pacgum)
+    # print("seed", config.seed)
+    # print("filename", config.highscore_filename)
+    # print("lives", config.lives)
+    # print("time iv", config.level_max_time)
+    # print("ghost", config.points_per_ghost)
+    # print("normal_pacgum", config.points_per_pacgum)
+    # print("super", config.points_per_super_pacgum)
     for i, level in enumerate(config.levels, 1):
         print(i, level)
     # next step: pass `config` to the maze generator adapter waild
