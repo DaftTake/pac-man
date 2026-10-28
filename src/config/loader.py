@@ -42,14 +42,14 @@ class ConfigLoader:
 
     def _read_raw(self) -> Dict[str, Any]:
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, "r", encoding="utf-8-sig") as f:
                 lines: List[str] = f.readlines() # returned list of stringes
         except FileNotFoundError:
             self.warnings.append(
                 f"Config file '{self.path}' not found. Using defaults."
             )
             return {}
-        except OSError as e:
+        except (OSError, UnicodeDecodeError) as e:
             self.warnings.append(
                 f"Could not read '{self.path}' ({e}). Using defaults."
             )
@@ -78,7 +78,9 @@ class ConfigLoader:
         result = ""
         for line in lines:
             stripped = line.strip()
-            if not stripped.startswith("#") and not stripped.startswith("//"):
+            if  stripped.startswith("#") and  stripped.startswith("//"):
+                result += "\n"
+            else:
                 result += line
         return result
 
@@ -134,7 +136,7 @@ class ConfigLoader:
 
         if not isinstance(entry, dict):
             self.warnings.append(
-                f"Level #{index} is not a valid object, skipping."
+                f"Level #{index + 1} is not a valid object, skipping."
             )
             return None
 

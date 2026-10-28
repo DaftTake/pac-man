@@ -21,31 +21,8 @@ from mazegenerator import MazeGenerator
 from src.config.loader import LevelConfig
 
 
-# Position is a type alias.
-# It gives a short name to tuple[int, int].
-#
-# A position has two numbers: (x, y).
-# x is the column. It shows the left-to-right position.
-# y is the row. It shows the top-to-bottom position.
-#
-# Example:
-#   player_position: Position = (3, 5)
-#
-# This means the same thing as:
-#   player_position: tuple[int, int] = (3, 5)
-#
-# We use Position to make the code easier to read.
-# It also helps us use the same coordinate order in all functions.
-#
-# IMPORTANT:
-# Store positions as (x, y), but read the grid as grid[y][x].
-# For position (3, 5), use grid[5][3].
-#
-# Position does not create a new type.
-# Python still uses a normal tuple.
-Position = tuple[int, int] # hada ghir alias bhhal li kena kandiro f C. blast manb9a nktbo (x.y) etc. o hta 3la hsab Typehint
+Position = tuple[int, int]
 
-# hada howa li ghadi ytreturna fiha ga3 data dyal maze. fih lgrid. spawn ( (x.y blasa li ghadi ybda fiha l player) o position dyal pacgum o superpacgum
 @dataclass
 class MazeData:
     """Store the data that the game needs for one maze.
@@ -60,6 +37,7 @@ class MazeData:
     player_spawn: Position
     pacgums: list[Position]
     super_pacgums: list[Position]
+    ghost_spawns: list[Position]
 
 # bhhal li derna f amazing kan nchofo cell was n9dro ndkhlo liha ola mhm bayna
 def is_traversable(grid: list[list[int]], x: int, y: int) -> bool:
@@ -76,7 +54,9 @@ def is_traversable(grid: list[list[int]], x: int, y: int) -> bool:
         and grid[y][x] != 15
     )
 
-# aykhesna ga3 cells li n9dro nhto fihom l pellets o li y9der player ydkhel lihom. za3ma cells li machi masdodin bhhal 42 ola edge dyal la map. kan nhesbohom kamlin d9a w7da safi o nb9a nst3mlo had list
+# aykhesna ga3 cells li n9dro nhto fihom l pellets o li y9der player ydkhel lihom.
+# za3ma cells li machi masdodin bhhal 42 ola edge dyal la map.
+# kan nhesbohom kamlin d9a w7da safi o nb9a nst3mlo had list
 def get_walkable_cells(grid: list[list[int]]) -> list[Position]:
     """Get the positions of all cells that we can use.
 
@@ -97,8 +77,11 @@ def get_walkable_cells(grid: list[list[int]]) -> list[Position]:
 
     return positions
 
-# ila kant chi cells masdoda makhasnach ndiro fiha player ola pacgum. donc kan nst3mlo had l function bach ntla9aw a9rab cells li masmo7 lina ndiro fiha player ola pacgums
-# matalan ila kant chi corner dyal la map mblockya o bghina ndiro fiha superpacgum. an7esbo distance mabin dik corner li mblockya o cell 9riba liha. had function 
+# ila kant chi cells masdoda makhasnach ndiro fiha player ola pacgum.
+# donc kan nst3mlo had l function bach,
+# ntla9aw a9rab cells li masmo7 lina ndiro fiha player ola pacgums
+# matalan ila kant chi corner dyal la map mblockya o bghina ndiro fiha superpacgum.
+# an7esbo distance mabin dik corner li mblockya o cell 9riba liha. had function 
 # ka ts3mel list dyal cells mn get_walkable_cells o ktb9a t7seb asghar masafa mn dik cell li mblockya
 def choose_nearest(
     cells: list[Position], target: Position
@@ -220,11 +203,16 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
     #
     # Send the maze size and seed to MazeGenerator.
     # Keep perfect=False as the project requires.
-    generator = MazeGenerator(
-        size=(level.width, level.height),
-        perfect=False,
-        seed=seed,
-    )
+    if seed <= 0:
+        seed = random.randrange(1, 2**30)
+    try:
+        generator = MazeGenerator(
+            size=(level.width, level.height),
+            perfect=False,
+            seed=seed,
+        )
+    except Exception as exc:
+        raise ValueError(f"Maze generation failed: {exc}") from exc
 
     # The maze is a list of rows.
     # Each row is a list of numbers that describe the walls.
@@ -272,6 +260,8 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
     # Place four super-pacgums near the corners first.
     # We must reserve these cells before we place regular pacgums.
     super_pacgums = choose_super_pacgums(walkable, width, height)
+
+    ghost_spawns = super_pacgums.copy()
 
     # Do not place the player on a super-pacgum.
     # Create a list without the super-pacgum positions.
@@ -324,4 +314,5 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
         player_spawn=player_spawn,
         pacgums=pacgums,
         super_pacgums=super_pacgums,
+        ghost_spawns=ghost_spawns,
     )
