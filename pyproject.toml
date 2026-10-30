@@ -1,19 +1,19 @@
 [project]
 name = "pac-man"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pac-Man project"
 readme = "README.md"
 authors = [
-    { name = "Moussa", email = "moussaqoutexsbayihi3620e@gmail.com" }
+{ name = "Moussa", email = "[moussaqoutexsbayihi3620e@gmail.com](mailto:moussaqoutexsbayihi3620e@gmail.com)" }
 ]
 requires-python = ">=3.12"
 dependencies = [
     "flake8>=7.4.1",
+    "mazegenerator",
 ]
 
-[project.scripts]
-pac-man = "pac_man:main"
+[tool.uv]
+package = false
 
-[build-system]
-requires = ["uv_build>=0.12.16,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv.sources]
+mazegenerator = { path = "mazegenerator-2.1.0-py3-none-any.whl" }

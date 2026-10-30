@@ -24,10 +24,11 @@ def main() -> None:
         from src.maze.adapter import create_maze
         from src.maze.navigation import can_move
     except ImportError as e:
-        print(f"[ERROR] Cannot import the maze generator ({exc}).")
+        print(f"[ERROR] Cannot import the maze generator ({e}).")
         sys.exit(1)
 
-    for number, level in enumerate(config.levels, start=1):
+    # this is only test adapter is woking, we will remove it later
+     for number, level in enumerate(config.levels, start=1):
         if number == 1:
             seed = config.seed
         else:
@@ -40,7 +41,7 @@ def main() -> None:
         # print(number, level.width, level.height,
             # len(maze.pacgums), maze.player_spawn)
         # print("-" * 20)
-        can_move(maze.grid, (4, 142), "up")
+        # can_move(maze.grid, (4, 142), "up")
 
 
 
