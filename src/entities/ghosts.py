@@ -1,3 +1,4 @@
+from enum import Enum, auto
 from src.maze.navigation import can_move, step
 
 # a position contains two coordinates xandy
@@ -22,24 +23,97 @@ OPPOSITE = {
     "right": "left"
 }
 
+class GhostMode(Enum):
+    """
+    The normal movement modes
+    """
+    # we use enum because only these two modes are valud and also helps with spelling mistakes
+    CHASE = auto()
+    SCATTER = auto()
+
+class GhostState(Enum):
+    """
+    List the possible conditions of one ghost.
+    """
+
+    NORMAL = auto()
+    FRIGHTENED = auto()
+    EATEN = auto()
+    WAITING = auto()
+
+
 class Ghost:
     """
     Store the data and movement methods shared by all ghosts.
     """
 
-    def __init__(self, spawn: Position) -> None:
+    def __init__(self, spawn: Position, scatter_target: Position) -> None:
         # save the ghosts starting location
         # when ghost moves and position changes, and spawn helps up reset back (using reset())
         self.spawn = spawn
         self.position = spawn
 
+        # this is the corner that ghost escapes to in scatter mode
+        self.scatter_target = scatter_target
+        self._reverse_pending = False
+
+        #ghosts start in scatter mode 
+        self.mode = GhostMode.SCATTER
+        self.state = GhostState.NORMAL
+
         # To prevent immediate reversal we need last direction | None means Ghost hasn't moved yet
         self.direction: str | None = None
+
+    def set_mode(self, mode: GhostMode) -> None:
+        """
+        Change the mode and request one reverse moment.
+        """
+        if mode == self.mode:
+            return
+        self.mode = mode
+
+        self._reverse_pending = True
+
+    def make_frightened(self) -> None:
+        """
+        Make an active ghost frightened
+        """
+        if self.state in (GhostState.EATEN, GhostState.WAITING):
+            return
+
+        self.state = GhostState.FRIGHTENED
+
+        self._reverse_pending = True
+
+        def end_frightened(self) -> None:
+            """
+            Return a frightened ghost its normal state.
+            """
+            if self.state == GhostState.FRIGHTENED:
+                self.state = GhostState.NORMAL
+
+    
+    @property
+    def is_dangerous(self) -> bool:
+        """
+        Return True when this ghost can harm the player.
+        """
+        return self.state == GhostState.NORMAL
+    @property
+    def is_edible(self) -> bool:
+        """
+        Return True when the player can eat this ghost
+        """
+        return self.state == GhostState.FRIGHTENED
+
 
     def reset(self) -> None:
         """Return the ghost to its starting position"""
         self.position = self.spawn
         self.direction = None
+        self._reverse_pending = False
+        self.mode = GhostMode.SCATTER
+        self.state = GhostMode.NORMAL
 
     def choose_target(self, player_pos: Position) -> Position:
         """
@@ -109,18 +183,77 @@ class Ghost:
 
         return best_direction
 
+    def choose_flee_direction(self, grid: list[list[int]], player_pos: Position) -> str | None:
+        """
+        Select the legal next cell farthest from the player.
+        """
+        legal = self.get_legal_directions(grid)
+
+        best_direction: str | None = None
+        best_distance: int | None = None
+
+        for direction in legal:
+            next_position = step(grid, self.position, direction)
+            difference_x = next_position[0] - player_pos[0]
+            difference_y = next_position[1] - player_pos[1]
+
+            distance = (difference_x ** 2 + difference_y ** 2)
+
+            # for fleeing a larger distance is better
+            if best_distance is None or distance > best_distance:
+                best_distance = distance
+                best_direction = direction
+
+        return best_direction
+
+    def take_forced_reverse(self, grid: list[list[int]]) -> bool:
+        """
+        Perform the requested reversal.
+        Return True if the ghost moved.
+        """
+        if not self._reverse_pending:
+            return False
+
+        # consume the request so it happens only once.
+        self._reverse_pending = False
+
+        #before the first movement there is no direction to reverse
+        if self.direction is None:
+            return False
+
+        reverse = OPPOSITE[self.direction]
+
+        #check the movement before applying it
+        if not can_move(grid, self.position, reverse):
+            return False
+
+        self.direction = reverse
+        self.position = step(grid, self.position, reverse)
+
+        return True
+
     def update(self, grid: list[list[int]], player_pos: Position) -> None:
         """
         Select a target, select a direction, and move one cell
         """
+        if self.state in (GhostState.EATEN, GhostState.WAITING):
+            return
+        
 
-        # ask the ghost object for its target
-        # For example, Blinky, this calls Blinky.choose_target()
-        target = self.choose_target(player_pos)
+        # a forced reversal uses this complete movement update
+        if self.take_forced_reverse(grid):
+            return
+
+        if self.mode == GhostMode.SCATTER:
+            target = self.scatter_target
+        else:
+            # ask the ghost object for its target
+            # For example, Blinky, this calls Blinky.choose_target()
+            target = self.choose_target(player_pos)
 
         direction = self.choose_direction(grid, target)
 
-        if  direction is None:
+        if direction is None:
             return
 
         # Only now do we change the movement data.
@@ -134,3 +267,4 @@ class Blinky(Ghost):
     def choose_target(self, player_pos: Position) -> Position:
         # blinky wants to reach the plater, we rreturn the player current cell as the target
         return player_pos
+
