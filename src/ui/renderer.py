@@ -1,0 +1,131 @@
+import pygame
+from src.maze.adapter import MazeData, Position
+
+
+Color = tuple[int, int, int]
+HUD_HEIGHT = 40
+BACKGROUND: Color = (20, 20, 30)
+WALL: Color = (220, 220, 235)
+BLOCKED: Color = (50, 80, 210)
+
+NORTH = 1
+EAST = 2
+SOUTH = 4
+WEST = 8
+
+
+class Canvas:
+    def __init__(self, width: int, height: int, title: str) -> None:
+        pygame.init()
+        self.width: int = width
+        self.height: int = height
+
+        self._screen = pygame.display.set_mode((width, height))
+
+        pygame.display.set_caption(title) # Set the window title
+
+        self._font = pygame.font.Font(None, 24)
+
+        self._clock = pygame.time.Clock()
+
+    def clear(self, color: Color) -> None:
+        self._screen.fill(color) # fill the entire screen with the specified color
+
+    def fill_rect(
+        self, x: int, y: int, w: int, h: int, color: Color
+    ) -> None:
+        self._screen.fill(color, (x, y, w, h)) # fill a rectangle with the specified color at (x, y) with width w and height h
+
+    def draw_text(self, text: str, x: int, y: int, color: Color) -> None:
+        image = self._font.render(text, True, color)
+        self._screen.blit(image, (x, y))
+
+    def present(self) -> float:
+        pygame.display.flip() # update the full display surface to the screen.
+        return float(self._clock.tick(60)) / 1000
+
+    def should_close(self) -> bool:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return True
+        return False
+
+    def close(self) -> None: # close the pygame window and quit pygame
+        pygame.quit()
+
+class Renderer:
+    def __init__(self, canvas: Canvas) -> None: # canvas is an instance of the Canvas class that will be used for rendering
+        self.canvas: Canvas = canvas
+        self.maze: MazeData | None = None
+
+        self.cell_size: int = 0 # It will store the size of each cell in pixels.
+        self.offset_x: int = 0
+        self.offset_y: int = 0
+
+    # The method calculates:
+    # 1. How many rows the maze has.
+    # 2. How many columns it has.
+    # 3. The size of each cell.
+    # 4. The position of the maze inside the window.
+
+    def set_level(self, maze: MazeData) -> None:
+        rows = len(maze.grid)
+        columns = len(maze.grid[0])
+        area_height = self.canvas.height - HUD_HEIGHT
+
+        # the calculates the maximum cell width and height that can fit in the canvas.
+        # like deja kiakon 3andna height ou width dalil windows b pixels
+        # so mli kandiro height // rows wla width // columns,
+        # (800 // 10) -> 800 pixels f height ou 10 cells f height, donc cell_size = 80 pixels.
+        # ya3ni kola sell fiha 80 pixel hadchi kamel hitach bghina ->
+
+        # We want every cell to have the same size.
+        # We also want the whole maze to fit inside the window.
+
+        self.cell_size = max(1, min(self.canvas.width // columns, area_height // rows),)
+        # columns * self.cell_size Means the total width of maze in pixels.
+        # 800 - 550 = 250 we have 250 pixels  of free spqce:
+        # we divide by 2 we want the same free space on the left and right.
+        self.offset_x = (self.canvas.width - columns * self.cell_size) // 2
+        self.offset_y = (area_height - rows * self.cell_size) // 2
+        self.maze = maze
+
+    # It converts a maze position into a screen pixel position.
+    # Why do we need this?
+    # Because the maze works with cells, but Pygame draws using pixels.
+
+    # For example:
+        # Position(3, 2) this means Column 3 and Row 2
+        # But Pygame needs somthing like (165, 110). These are pixel coordinates.
+
+    def cell_to_pixel(self, position: Position) -> tuple[int, int]:
+        x, y = position
+        return (
+            self.offset_x + x * self.cell_size,
+            self.offset_y + y * self.cell_size,
+        )
+
+    def draw_maze(self) -> None:
+        if self.maze is None:
+            return
+
+        canvas = self.canvas
+        size = self.cell_size
+        thick = max(1, size // 8)
+
+        for y, row in enumerate(self.maze.grid):
+            for x, value in enumerate(row):
+                px, py = self.cell_to_pixel((x, y))
+
+                if value == 15:
+                    canvas.fill_rect(px, py, size, size, BLOCKED)
+                    continue
+
+                if value & NORTH:
+                    canvas.fill_rect(px, py, size, thick, WALL)
+                if value & EAST:
+                    canvas.fill_rect(px + size - thick, py, thick, size, WALL)
+                if value & SOUTH:
+                    canvas.fill_rect(px, py + size - thick, size, thick, WALL)
+                if value & WEST:
+                    canvas.fill_rect(px, py, thick, size, WALL)
