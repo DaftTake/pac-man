@@ -188,7 +188,7 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
     """Create the maze and place the player and pellets.
 
     Args:
-        level: The width, height, and number of regular pacgums.
+        level: The width and height of the level.
         seed: A positive seed gives the same result each time.
               A seed of 0 gives a random result.
 
@@ -293,16 +293,14 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
     #
     # min() selects the smaller of these two numbers.
     # max() makes sure that the final number is not negative.
-    pacgum_count = max(0, min(level.pacgum, len(available)))
 
     # Create a random number generator for the pellets.
     # A positive seed gives the same pellet positions each time.
     # A seed of 0 gives random pellet positions.
-    rng = random.Random(seed if seed > 0 else None)
 
     # sample() selects random cells from the available list.
     # It does not select the same cell two times.
-    pacgums = rng.sample(available, pacgum_count)
+    pacgums = available
 
     # Put all the maze data in one MazeData object.
     # The game can use this object to draw the maze
