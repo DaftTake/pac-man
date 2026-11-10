@@ -121,11 +121,12 @@ class Renderer:
                     canvas.fill_rect(px, py, size, size, BLOCKED)
                     continue
 
-                if value & NORTH:
+                if value & NORTH: # here we chech if the north wall is present in the cell. binary.
                     canvas.fill_rect(px, py, size, thick, WALL)
-                if value & EAST:
+                if value & EAST: # kandiro haka bac hndiro izaha l wall f limen dail cell hitach les condoni kikaonof lawel dail cell so kanzido 3lih size bach yemchi to right walakin ila darna px + size ghir nixan l wall ghadi ytarsem 3la bra dial cell dakchi 3lech kan9aso thck bach lhit yrje3 l lor w ytasem f dakhel dail cel
                     canvas.fill_rect(px + size - thick, py, thick, size, WALL)
                 if value & SOUTH:
                     canvas.fill_rect(px, py + size - thick, size, thick, WALL)
                 if value & WEST:
                     canvas.fill_rect(px, py, thick, size, WALL)
+        
