@@ -6,7 +6,8 @@ from .defaults import (
     DEFAULT_CONFIG,
     MIN_LEVELS,
     MIN_LEVEL_SIZE,
-    MAX_LEVEL_SIZE,
+    MAX_LEVEL_WIDTH,
+    MAX_LEVEL_HEIGHT,
 )
 from typing import Optional
 
@@ -16,7 +17,6 @@ from typing import Optional
 class LevelConfig:
     width: int
     height: int
-    pacgum: int 
 
 # hna dataclass ghadi tsahel 3lina lkhamda, accses-> obj.walid
 @dataclass
@@ -144,7 +144,7 @@ class ConfigLoader:
 
         width = entry.get("width", default["width"])
         if not isinstance(width, int) or isinstance(width, bool) or not (
-            MIN_LEVEL_SIZE <= width <= MAX_LEVEL_SIZE
+            MIN_LEVEL_SIZE <= width <= MAX_LEVEL_WIDTH
         ):
             self.warnings.append(
                 f"Level #{index}: invalid 'width', using default "
@@ -154,23 +154,15 @@ class ConfigLoader:
 
         height = entry.get("height", default["height"])
         if not isinstance(height, int) or isinstance(height, bool) or not (
-            MIN_LEVEL_SIZE <= height <= MAX_LEVEL_SIZE
+            MIN_LEVEL_SIZE <= height <= MAX_LEVEL_HEIGHT
         ):
             self.warnings.append(
                 f"Level #{index}: invalid 'height', using default "
                 f"({default['height']})."
             )
             height = default["height"]
-        
-        pacgum = entry.get("pacgum", default["pacgum"])
-        if not isinstance(pacgum, int) or isinstance(pacgum, bool) or pacgum < 0:
-            self.warnings.append(
-                f"Level #{index}: invalid 'pacgum', using default "
-                f"({default['pacgum']})."
-            )
-            pacgum = default["pacgum"]
 
-        return LevelConfig(width=width, height=height, pacgum=pacgum)
+        return LevelConfig(width=width, height=height)
 
 
     def _validate_levels(self, raw_levels: Any) -> List[LevelConfig]:
@@ -192,8 +184,7 @@ class ConfigLoader:
             levels.append(
                 LevelConfig(
                     width=default["width"],
-                    height=default["height"],
-                    pacgum=default["pacgum"]
+                    height=default["height"]
                     )
             )
 
@@ -211,8 +202,7 @@ class ConfigLoader:
             levels.append(
                 LevelConfig(
                     width=default_level["width"],
-                    height=default_level["height"],
-                    pacgum=default_level["pacgum"],
+                    height=default_level["height"]
                 )
             )
             index += 1
