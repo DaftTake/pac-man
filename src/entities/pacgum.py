@@ -1,4 +1,5 @@
 from src.maze.adapter import MazeData, Position
+
 PACGUM = "pacgum"
 SUPER_PACGUM = "super_pacgum"
 
