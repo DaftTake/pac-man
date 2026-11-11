@@ -1,17 +1,22 @@
 import pygame
 from src.maze.adapter import MazeData, Position
+from collections.abc import Iterable
 
 
 Color = tuple[int, int, int]
 HUD_HEIGHT = 40
+
 BACKGROUND: Color = (20, 20, 30)
-WALL: Color = (220, 220, 235)
+WALL: Color = (0,255,255) # (255, 255, 0) (0, 0, 255)
 BLOCKED: Color = (50, 80, 210)
 
 NORTH = 1
 EAST = 2
 SOUTH = 4
 WEST = 8
+
+PACGUM_COLOR: Color = (255, 220, 180)
+SUPER_PACGUM_COLOR: Color = (255, 255, 255)
 
 
 class Canvas:
@@ -129,4 +134,23 @@ class Renderer:
                     canvas.fill_rect(px, py + size - thick, size, thick, WALL)
                 if value & WEST:
                     canvas.fill_rect(px, py, thick, size, WALL)
+        
+    def draw_pellets(
+        self,
+        pacgums: Iterable[Position],
+        super_pacgums: Iterable[Position],
+    ) -> None:
+
+        small = max(2, self.cell_size // 5)
+        big = max(4, self.cell_size // 2)
+
+        for position in pacgums:
+            self._draw_dot(position, small, PACGUM_COLOR)
+        for position in super_pacgums:
+            self._draw_dot(position, big, SUPER_PACGUM_COLOR)
+
+    def _draw_dot(self, position: Position, dot: int, color: Color) -> None:
+        px, py = self.cell_to_pixel(position)
+        margin = (self.cell_size - dot) // 2
+        self.canvas.fill_rect(px + margin, py + margin, dot, dot, color)
         
