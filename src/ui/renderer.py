@@ -1,6 +1,6 @@
 import pygame
 from src.maze.adapter import MazeData, Position
-from collections.abc import Iterable
+from collections.abc import Iterable # anything that can be looped about him.
 
 
 Color = tuple[int, int, int]
@@ -9,6 +9,25 @@ HUD_HEIGHT = 40
 BACKGROUND: Color = (20, 20, 30)
 WALL: Color = (0,255,255) # (255, 255, 0) (0, 0, 255)
 BLOCKED: Color = (50, 80, 210)
+#--
+PLAYER_COLOR: Color = (255, 230, 0)
+
+#--
+KEY_NAMES: dict[int, str] = {
+    pygame.K_UP: "up",
+    pygame.K_w: "up",
+    pygame.K_z: "up",
+    pygame.K_DOWN: "down",
+    pygame.K_s: "down",
+    pygame.K_LEFT: "left",
+    pygame.K_a: "left",
+    pygame.K_q: "left",
+    pygame.K_RIGHT: "right",
+    pygame.K_d: "right",
+    pygame.K_p: "pause",
+    pygame.K_ESCAPE: "pause",
+}
+#--
 
 NORTH = 1
 EAST = 2
@@ -24,7 +43,10 @@ class Canvas:
         pygame.init()
         self.width: int = width
         self.height: int = height
-
+#---
+        self._closed: bool = False
+        self._keys: list[str] = []
+#---
         self._screen = pygame.display.set_mode((width, height))
 
         pygame.display.set_caption(title) # Set the window title
@@ -49,12 +71,38 @@ class Canvas:
         pygame.display.flip() # update the full display surface to the screen.
         return float(self._clock.tick(60)) / 1000
 
-    def should_close(self) -> bool:
+    # def should_close(self) -> bool:
+    #     for event in pygame.event.get():
+    #         if event.type == pygame.QUIT:
+    #             return True
+    #     return False
+#---
+    def _pump(self) -> None:
+        """Read the window events once and keep the useful ones."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                return True
-        return False
+                self._closed = True
+            elif event.type == pygame.KEYDOWN:
+                name = KEY_NAMES.get(event.key)
+                if name is not None:
+                    self._keys.append(name)
 
+    def should_close(self) -> bool:
+        """Return True if the user closed the window."""
+        self._pump()
+        return self._closed
+
+    def poll_keys(self) -> list[str]:
+        """Return the keys pressed since the last call.
+
+        Returns:
+            Names like "up", "down", "left", "right" or "pause".
+        """
+        self._pump()
+        keys = self._keys
+        self._keys = []
+        return keys
+#--
     def close(self) -> None: # close the pygame window and quit pygame
         pygame.quit()
 
@@ -116,7 +164,7 @@ class Renderer:
 
         canvas = self.canvas
         size = self.cell_size
-        thick = max(1, size // 8)
+        thick = max(1, 0) # the thickness of the walls in pixels. (1)
 
         for y, row in enumerate(self.maze.grid):
             for x, value in enumerate(row):
@@ -137,12 +185,12 @@ class Renderer:
         
     def draw_pellets(
         self,
-        pacgums: Iterable[Position],
+        pacgums: Iterable[Position], # this pacgum is somthing that can be looped over them and Position is type of the elements in the iterable.
         super_pacgums: Iterable[Position],
     ) -> None:
 
-        small = max(2, self.cell_size // 5)
-        big = max(4, self.cell_size // 2)
+        small = max(2, self.cell_size // 5) # how many pixels the pacgum will be drawn on the screen.so pacgum is just 20% of the cell size. 
+        big = max(4, self.cell_size // 2) # how many pixels the super pacgum ... 50% of the cell size.
 
         for position in pacgums:
             self._draw_dot(position, small, PACGUM_COLOR)
@@ -151,6 +199,22 @@ class Renderer:
 
     def _draw_dot(self, position: Position, dot: int, color: Color) -> None:
         px, py = self.cell_to_pixel(position)
-        margin = (self.cell_size - dot) // 2
+        margin = (self.cell_size - dot) // 2 # for sontring the dot in the middle of the cell. so we add margin to px and py to center the dot in the cell.
         self.canvas.fill_rect(px + margin, py + margin, dot, dot, color)
+#---
+    def draw_player(self, position: Position) -> None:
+        dot = max(3, self.cell_size * 3 // 4)
+        self._draw_dot(position, dot, PLAYER_COLOR)
+
+    def draw_frame(
+        self,
+        pacgums: Iterable[Position],
+        super_pacgums: Iterable[Position],
+        player_position: Position,
+    ) -> None:
+
+        self.canvas.clear(BACKGROUND)
+        self.draw_maze()
+        self.draw_pellets(pacgums, super_pacgums)
+        self.draw_player(player_position)
         
