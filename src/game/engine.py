@@ -2,9 +2,12 @@ from src.config.loader import GameConfig
 from src.entities.pacgum import PACGUM, SUPER_PACGUM, Pellets
 from src.entities.player import Player
 from src.maze.adapter import MazeData
+from src.entities.ghosts import Ghost, Inky, Pinky, Blinky, Clyde
 
 
-MOVE_INTERVAL = 0.125 # seconds between player moves.
+MOVE_INTERVAL = 0.125
+POWER_DURATION = 6.0
+
 
 class GameEngine:
     """
@@ -23,6 +26,20 @@ class GameEngine:
         self.player = Player(maze.player_spawn, config.lives)
         self.pellets = Pellets.from_maze(maze)
 
+        top_left, top_right, bottom_left, bottom_right = maze.ghost_spawns
+
+        self.blinky = Blinky(top_right, top_right)
+        self.pinky = Pinky(top_left, top_left),
+        self.inky = Inky(bottom_right, bottom_right),
+        self.clyde = Clyde(bottom_left, bottom_left)
+
+        self.ghosts: list[Ghost] = [
+            self.blinky,
+            self.pinky,
+            self.inky,
+            self.clyde,
+        ]
+
     def request_direction(self, direction: str) -> None:
         """
         Give the player a requested direction for the next move.
@@ -33,6 +50,8 @@ class GameEngine:
         """
         Move the player one step and collect a pellet if it exists in that cell
         """
+        #
+
         self.player.update(self.maze.grid)
 
         pellet = self.pellets.eat(self.player.position)
@@ -42,10 +61,21 @@ class GameEngine:
         elif pellet == SUPER_PACGUM:
             self.score += self.config.points_per_super_pacgum
 
+        blinky_pos = self.blinky.position
+
+        for ghost in self.ghosts:
+            ghost.update(
+                self.maze.grid,
+                self.player.position,
+                self.player.direction,
+                blinky_pos,
+            )
+
     def update(self, dt: float) -> None:
         """
         Advance the game by dt seconds
         """
+
         if self.paused or dt <= 0 or self.time_remaining <= 0:
             return
 
