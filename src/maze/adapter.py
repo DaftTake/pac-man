@@ -17,7 +17,7 @@ The player cannot move into that cell.
 import random
 from dataclasses import dataclass
 
-from src.mazegenerator import MazeGenerator
+from mazegenerator import MazeGenerator
 from src.config.loader import LevelConfig
 
 Position = tuple[int, int]

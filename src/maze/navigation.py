@@ -30,3 +30,4 @@ def step(
 
     dx, dy, _, _ = DIRECTIONS[direction]
     return (pos[0] + dx, pos[1] + dy)
+

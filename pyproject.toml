@@ -10,10 +10,11 @@ requires-python = ">=3.12"
 dependencies = [
     "flake8>=7.4.1",
     "mazegenerator",
+    "pygame>=2.6.1",
 ]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-mazegenerator = { path = "mazegenerator-2.1.0-py3-none-any.whl" }
+mazegenerator = { path = "wheels/mazegenerator-2.1.0-py3-none-any.whl" }
