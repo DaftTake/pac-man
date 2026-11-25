@@ -66,7 +66,6 @@ class Ghost:
         self.scatter_target = scatter_target
         self._reverse_pending = False
 
-        # ghosts start in scatter mode
         self.mode = GhostMode.SCATTER
         self.state = GhostState.NORMAL
         # To prevent immediate reversal we need last direction | None means
@@ -140,7 +139,7 @@ class Ghost:
         self.direction = None
         self._reverse_pending = False
         self.mode = GhostMode.SCATTER
-        self.state = GhostMode.NORMAL
+        self.state = GhostState.NORMAL
 
     def choose_target(
         self,
@@ -290,14 +289,16 @@ class Ghost:
         if self.take_forced_reverse(grid):
             return
 
-        if self.mode == GhostMode.SCATTER:
-            target = self.scatter_target
+        if self.state == GhostState.FRIGHTENED:
+            direction = self.choose_flee_direction(grid, player_pos)
         else:
-            # ask the ghost object for its target
-            # For example, Blinky, this calls Blinky.choose_target()
-            target = self.choose_target(player_pos, player_direction)
-
-        direction = self.choose_direction(grid, target)
+            if self.mode == GhostMode.SCATTER:
+                target = self.scatter_target
+            else:
+                # ask the ghost object for its target
+                # For example, Blinky, this calls Blinky.choose_target()
+                target = self.choose_target(player_pos, player_direction, blinky_pos)
+            direction = self.choose_direction(grid, target)
 
         if direction is None:
             return
@@ -313,7 +314,10 @@ class Blinky(Ghost):
     """
 
     def choose_target(
-        self, player_pos: Position, player_direction: str | None = None
+        self,
+        player_pos: Position,
+        player_direction: str | None = None,
+        blinky_pos: Position | None = None,
     ) -> Position:
         # blinky wants to reach the player, we rreturn the player current cell
         # as the target

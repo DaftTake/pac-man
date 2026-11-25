@@ -1,7 +1,7 @@
 from src.config.loader import GameConfig
 from src.entities.pacgum import PACGUM, SUPER_PACGUM, Pellets
 from src.entities.player import Player
-from src.entities.ghosts import GhostState
+from src.entities.ghosts import GhostMode, GhostState
 from src.maze.adapter import MazeData, Position
 from src.entities.ghosts import Ghost, Inky, Pinky, Blinky, Clyde
 
@@ -24,9 +24,12 @@ class GameEngine:
         self.MOVE_INTERVAL = 0.125
         self.POWER_DURATION = 6.0
         self.GHOST_RES_DELAY = 5.0
+        self.SCATTER_DURATION = 3.0
+        self.scatter_remaining = self.SCATTER_DURATION
         # we create the e once so we keep their data between steps
         self.player = Player(maze.player_spawn, config.lives)
         self.pellets = Pellets.from_maze(maze)
+        self.level_complete = self.pellets.is_empty
 
         top_left, top_right, bottom_left, bottom_right = maze.ghost_spawns
 
@@ -65,6 +68,9 @@ class GameEngine:
         """
         Move the player one step and collect a pellet if it exists in that cell
         """
+        self.previous_player_position = self.player.position
+        for ghost in self.ghosts:
+            self.previous_ghost_positions[ghost] = ghost.position
         self.update_power_time()
 
         self.player.update(self.maze.grid)
@@ -87,7 +93,15 @@ class GameEngine:
                 self.player.direction,
                 blinky_pos,
             )
-        return self.handle_collisions()
+        if self.scatter_remaining > 0:
+            self.scatter_remaining -= self.MOVE_INTERVAL
+            if self.scatter_remaining <= 0:
+                for ghost in self.ghosts:
+                    ghost.set_mode(GhostMode.CHASE)
+        lost_life = self.handle_collisions()
+        if not lost_life and self.pellets.is_empty:
+            self.level_complete = True
+        return lost_life
 
 
 
@@ -112,10 +126,10 @@ class GameEngine:
         """
         Advance game time and run movement
         """
-        if self.paused or self.game_over:
+        if self.paused or self.game_over or self.level_complete:
             return
 
-        if self.paused or dt <= 0 or self.time_remaining <= 0:
+        if dt <= 0:
             return
 
         # only use the time available before the level ends.
@@ -130,10 +144,25 @@ class GameEngine:
             self.move_elapsed -= self.MOVE_INTERVAL
             lost_life = self.step()
 
-            if lost_life:
+            if lost_life or self.level_complete:
                 # start a fresh movement interval after the collision.
                 self.move_elapsed = 0.0
                 return
+
+        if self.time_remaining == 0:
+            self.handle_timeout()
+
+    def handle_timeout(self) -> None:
+        """
+        Lose one life when the level timer runs out.
+        """
+        self.player.lose_life()
+        self.move_elapsed = 0.0
+        if self.player.lives == 0:
+            self.game_over = True
+        else:
+            self.reset_after_death()
+            self.time_remaining = float(self.config.level_max_time)
 
     def pause(self) -> None:
         """
@@ -169,6 +198,10 @@ class GameEngine:
             return
 
         self.power_remaining -= self.MOVE_INTERVAL
+        if self.power_remaining <= 0:
+            self.power_remaining = 0.0
+            for ghost in self.ghosts:
+                ghost.end_frightened()
 
     def touch_player(self, ghost: Ghost) -> bool:
         """
@@ -193,7 +226,8 @@ class GameEngine:
         Reset player and effects after losing a heart
         """
         self.player.respawn()
-        self.previous_player_position = self.previous_player_position
+        self.scatter_remaining = self.SCATTER_DURATION
+        self.previous_player_position = self.player.position
         self.power_remaining = 0.0
 
         for ghost in self.ghosts:
@@ -223,15 +257,10 @@ class GameEngine:
 
                 if self.player.lives == 0:
                     self.game_over = True
-
-                # stop the display at the final positions.
-
-                self.previous_player_position = self.player.position
-                for other_ghost in self.ghosts:
-                    self.previous_ghost_positions[other_ghost] = {
-                        other_ghost.position
-                    }
-
+                    # Stop the display at the final positions.
+                    self.previous_player_position = self.player.position
+                    for other_ghost in self.ghosts:
+                        self.previous_ghost_positions[other_ghost] = other_ghost.position
                 else:
                     self.reset_after_death()
 
@@ -239,32 +268,3 @@ class GameEngine:
                 return True
         return False
 
-    def subaru(self) -> None:
-        """
-        Return ghosts or player to spawn and reset effects after death
-        """
-
-        self.player.respawn()
-        self.previous_player_position = self.player.position
-        self.power_remaining = 0.0
-
-        for ghost in self.ghosts:
-            ghost.reset()
-            self.ghost_wait_remaining[ghost] = 0.0
-            self.previous_ghost_positions[ghost] = ghost.position
-
-    def detect_contact(self) -> bool:
-
-        self.player.position = self.previous_player_position
-
-        for ghost in self.ghosts:
-            ghost.postion = self.previous_ghost_positions[ghost]
-
-        self.step()
-
-        for ghost in self.ghosts:
-            if self.player.position == ghost.position:
-                if self.handle_collisions():
-                    return True
-
-        return False
