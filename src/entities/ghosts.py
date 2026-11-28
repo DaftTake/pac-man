@@ -66,6 +66,8 @@ class Ghost:
         self.scatter_target = scatter_target
         self._reverse_pending = False
 
+        self._skip_frightened_move = False
+
         self.mode = GhostMode.SCATTER
         self.state = GhostState.NORMAL
         # To prevent immediate reversal we need last direction | None means
@@ -108,6 +110,8 @@ class Ghost:
         if self.state in (GhostState.EATEN, GhostState.WAITING):
             return
 
+        if self.state != GhostState.FRIGHTENED:
+            self._skip_frightened_move = False
         self.state = GhostState.FRIGHTENED
 
         self._reverse_pending = True
@@ -285,6 +289,12 @@ class Ghost:
         """
         if self.state in (GhostState.EATEN, GhostState.WAITING):
             return
+        if self.state == GhostState.FRIGHTENED:
+            if self._skip_frightened_move:
+                self._skip_frightened_move = False
+                return
+            self._skip_frightened_move = True
+
         # a forced reversal uses this complete movement update
         if self.take_forced_reverse(grid):
             return
