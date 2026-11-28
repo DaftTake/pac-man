@@ -4,6 +4,7 @@ from src.entities.player import Player
 from src.entities.ghosts import GhostMode, GhostState
 from src.maze.adapter import MazeData, Position
 from src.entities.ghosts import Ghost, Inky, Pinky, Blinky, Clyde
+from src.game.cheat import CheatMode
 
 
 class GameEngine:
@@ -20,6 +21,7 @@ class GameEngine:
         self.power_remaining = 0.0
         self.paused = False
         self.game_over = False
+        self.cheats = CheatMode()
 
         self.MOVE_INTERVAL = 0.125
         self.POWER_DURATION = 6.0
@@ -127,6 +129,11 @@ class GameEngine:
         Advance game time and run movement
         """
         if self.paused or self.game_over or self.level_complete:
+            return
+
+        if self.cheats.take_skip_level():
+            self.level_complete = True
+            self.move_elapsed = 0.0
             return
 
         if dt <= 0:
@@ -252,7 +259,7 @@ class GameEngine:
                 # make the drawing position change immediatly
                 self.previous_ghost_positions[ghost] = ghost.position
 
-            elif ghost.state == GhostState.NORMAL:
+            elif ghost.state == GhostState.NORMAL and not self.cheats.invincible:
                 self.player.lose_life()
 
                 if self.player.lives == 0:
