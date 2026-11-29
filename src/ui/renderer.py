@@ -2,8 +2,19 @@ import pygame
 from src.maze.adapter import MazeData, Position
 from collections.abc import Iterable # anything that can be looped about him.
 import time
+from pathlib import Path
+
 
 Color = tuple[int, int, int]
+Actor = tuple[Position, Position]  # (previous cell, current cell)
+
+GHOST_COLORS: tuple[Color, ...] = (
+    (255, 0, 0),
+    (255, 184, 255),
+    (0, 255, 255),
+    (255, 184, 82),
+)
+
 HUD_HEIGHT = 40
 
 BACKGROUND: Color = (20, 20, 30)
@@ -40,18 +51,52 @@ FPS = 60
 FRAME_TIME = 1 / FPS # how may seconds each frame should take. 1/60 = 0.0166666666666667 seconds per frame.
 MAX_DT = 0.1
 
+PATH_IMAGES = Path(__file__).parents[2] / "assets"
+GHOST_COLOR_NAMES = ("red", "pink", "cyan", "orange")
+
+NAMES_OF_GHOSTS_PACMAN: tuple[str, ...] = (
+    "pacman_closed",
+    "pacman_up",
+    "pacman_down",
+    "pacman_left",
+    "pacman_right",
+
+    "ghost_red_a",
+    "ghost_red_b",
+    "ghost_pink_a",
+    "ghost_pink_b",
+    "ghost_cyan_a",
+    "ghost_cyan_b",
+    "ghost_orange_a",
+    "ghost_orange_b",
+
+    "edible_blue_a",
+    "edible_blue_b",
+    "edible_white_a",
+    "edible_white_b",
+
+    "eyes_up",
+    "eyes_down",
+    "eyes_left",
+    "eyes_right",
+)
+
+LEG_INTERVAL = 0.15
+BLINK_INTERVAL = 0.2
+BLINK_TIME = 2.0
+#---
+ANIM_INTERVAL = 0.1
+
 Image = pygame.Surface # image buffer we can draw on it and then draw it on the screen.
 MISSING_COLOR: Color = (255, 0, 255) # magenta
 
-#----
-GHOST_COLOR: Color = (255, 80, 80)
 STEP_NAMES: dict[tuple[int, int], str] = {
     (0, -1): "up",
     (1, 0): "right",
     (0, 1): "down",
     (-1, 0): "left",
 }
-#----
+
 
 class Canvas:
     def __init__(self, width: int, height: int, title: str) -> None:
@@ -93,7 +138,7 @@ class Canvas:
         self._last_frame = now
         return min(dt, MAX_DT)
 
-    def _pump(self) -> None:
+    def _touch(self) -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self._closed = True
@@ -103,11 +148,11 @@ class Canvas:
                     self._keys.append(name)
 
     def should_close(self) -> bool:
-        self._pump()
+        self._touch()
         return self._closed
 
     def poll_keys(self) -> list[str]:
-        self._pump()
+        self._touch()
         keys = self._keys
         self._keys = []
         return keys
@@ -124,7 +169,7 @@ class Canvas:
         try:
             # load the image and convert it to a format (surface) that can be used by pygame.
             # convert_alpha() make the image support transparency (alpha channel).( chafafiya)
-            source = pygame.image.load(path).convert_alpha() 
+            source = pygame.image.load(path).convert_alpha()
             image = self._scale(source, width, height)
         except (pygame.error, OSError):
             # If the image fails to load, create a placeholder image.
@@ -149,7 +194,8 @@ class Canvas:
             sy = y * src_h // height
             # hna kanfix y ou kanmchiw f L to R kantab3o l pixels f source b set ou kanjibihom men l2asliaye b get_at.
             for x in range(width):
-                target.set_at((x, y), source.get_at((x * src_w // width, sy)))
+                s_x_y = source.get_at((x * src_w // width, sy))
+                target.set_at((x, y), s_x_y)
         return target
 
 
@@ -157,25 +203,13 @@ class Canvas:
         self._screen.blit(image, (x, y)) # draw the image on the screen at (x, y)
         # mlx_put_image_to_window(self._mlx, self._window, image, x, y).
 
-#---------------------------------------------------
-# the task for this class is calculate the position player or ghost between 2 cells and draw them smoothly.
-# Engine its moving the player and ghosts from one cell to another, but the renderer is drawing them in pixels.
-# but this class will handle the smooth movement between cells.
-# had class kiahseb w kiattbe3 l movement w dair calculations fin ghadi yban player f kola frame. so the player and ghosts will move smoothly from one cell to another.
-class Mover:
-    def __init__(self, position: Position) -> None:
-        self.previous: Position = position
-        self.current: Position = position
-        self.elapsed: float = 0.0 # how much time has passed during current movement.
-        self.interval: float = 0.15 # time it takes to move from one cell to another.
-        self.direction: str | None = None # save the last direction of the movement.
-
-    # this method is called every frame to update the position of the player or ghost.
-    # position: the new cell of the player or ghost.
-    # interval: the time it takes to move from one cell to another.
-    # dt: the time that has passed since the last frame.
     def update(self, position: Position, interval: float, dt: float) -> None:
         self.interval = max(interval, 0.001)
+        
+        #---
+        self.anim += dt
+        #---
+
         if position == self.current:
             self.elapsed += dt
             return
@@ -190,11 +224,10 @@ class Mover:
             self.direction = name
             self.elapsed = 0.0
         self.current = position
-
+    # calculate the progress of the movement from previous cell to current cell  0.0 to 1.0.
     @property
     def progress(self) -> float:
         return min(1.0, self.elapsed / self.interval)
-#---------------------------------------------------
 
 class Renderer:
     def __init__(self, canvas: Canvas) -> None: # canvas is an instance of the Canvas class that will be used for rendering
@@ -204,9 +237,15 @@ class Renderer:
         self.cell_size: int = 0 # It will store the size of each cell in pixels.
         self.offset_x: int = 0
         self.offset_y: int = 0
-#----
-        self.movers: dict[str, Mover] = {}
-#----
+
+        self.sprite_size: int = 0
+        self.images: dict[str, Image] = {}
+
+        #---
+        self.directions: dict[str, str] = {}
+        self.anim: float = 0.0
+
+        #-----
     # The method calculates:
     # 1. How many rows the maze has.
     # 2. How many columns it has.
@@ -234,9 +273,19 @@ class Renderer:
         self.offset_x = (self.canvas.width - columns * self.cell_size) // 2
         self.offset_y = (area_height - rows * self.cell_size) // 2
         self.maze = maze
-#----
-        self.movers = {}
-#----
+        
+        self.sprite_size = max(3, self.cell_size * 80 // 100) # 75% from cell sice
+
+        for name in NAMES_OF_GHOSTS_PACMAN:
+            path = (PATH_IMAGES / f"{name}.png")
+
+            image = self.canvas.load_image(
+                path,
+                self.sprite_size,
+                self.sprite_size
+            )
+            self.images[name] = image
+        self.directions = {}
 
     # It converts a maze position into a screen pixel position.
     # Why do we need this?
@@ -292,64 +341,101 @@ class Renderer:
         for position in super_pacgums:
             self._draw_dot(position, big, SUPER_PACGUM_COLOR)
 
-# -------------------------------------------
+    # this method draws a square at cell.
+    # using Pixel coordinates (px, py).
     def _draw_square_at(
         self, px: int, py: int, dot: int, color: Color
     ) -> None:
-        """Draw a square of side "dot", centered in the cell at (px, py)."""
-        margin = (self.cell_size - dot) // 2
+        margin = (self.cell_size - dot) // 2 # lmasfa between lbadya dial cell w lbadya dial dail square.
         self.canvas.fill_rect(px + margin, py + margin, dot, dot, color)
 
+    # this method draws a dot at a given position.
+    # and he calle the _draw_square_at method to draw the dot.
     def _draw_dot(self, position: Position, dot: int, color: Color) -> None:
-        """Draw a square of side "dot" in the middle of a cell."""
         px, py = self.cell_to_pixel(position)
         self._draw_square_at(px, py, dot, color)
 
-    def update_actor(
-        self, name: str, position: Position, interval: float, dt: float
-    ) -> None:
-        """Give the engine cell of a moving entity for this frame.
+    def _slide(self, actor: Actor, progress: float) -> tuple[int, int]:
 
-        Args:
-            name: "player", "ghost0", "ghost1"...
-            position: Its cell now.
-            interval: Seconds the engine needs for one cell.
-            dt: Seconds since the previous frame.
-        """
-        mover = self.movers.get(name)
-        if mover is None:
-            mover = Mover(position)
-            self.movers[name] = mover
-        mover.update(position, interval, dt)
-
-    def actor_pixel(self, name: str) -> tuple[int, int] | None:
-        mover = self.movers.get(name)
-        if mover is None:
-            return None
-        x0, y0 = self.cell_to_pixel(mover.previous)
-        x1, y1 = self.cell_to_pixel(mover.current)
-        t = mover.progress
+        x0, y0 = self.cell_to_pixel(actor[0])
+        x1, y1 = self.cell_to_pixel(actor[1])
+        t = max(0.0, min(1.0, progress))
         return round(x0 + (x1 - x0) * t), round(y0 + (y1 - y0) * t)
+#----------
 
-    def draw_actors(self) -> None:
+    def tick(self, dt: float) -> None:
+        self.anim += dt
+
+    def _face(self, key: str, actor: Actor, default: str) -> str:
+        previous, current = actor
+        delta = (current[0] - previous[0], current[1] - previous[1])
+        name = STEP_NAMES.get(delta)
+        if name is not None:
+            self.directions[key] = name
+        return self.directions.get(key, default)
+
+    def _player_sprite_name(self, actor: Actor) -> str:
+        facing = self._face("player", actor, "right")
+        moving = actor[0] != actor[1]
+        if moving and int(self.anim / ANIM_INTERVAL) % 2 == 1:
+            return "pacman_closed"
+        return f"pacman_{facing}"
+
+    def _ghost_layers(
+        self, index: int, actor: Actor, state: str, power_left: float
+    ) -> list[str]:
+        facing = self._face(f"ghost{index}", actor, "left")
+        leg = "a" if int(self.anim / LEG_INTERVAL) % 2 == 0 else "b"
+        if state in ("waiting", "eaten"):
+            return [f"eyes_{facing}"]
+        if state == "frightened":
+            blink = (
+                power_left < BLINK_TIME
+                and int(self.anim / BLINK_INTERVAL) % 2 == 1
+            )
+            return [f"edible_{'white' if blink else 'blue'}_{leg}"]
+        color = GHOST_COLOR_NAMES[index % len(GHOST_COLOR_NAMES)]
+        return [f"ghost_{color}_{leg}", f"eyes_{facing}"]
+
+    def _draw_sprite(
+        self, name: str, px: int, py: int, dot: int, fallback: Color
+    ) -> None:
+        sprite = self.images.get(name)
+        if sprite is None:
+            self._draw_square_at(px, py, dot, fallback)
+            return
+        margin = (self.cell_size - self.sprite_size) // 2
+        self.canvas.draw_image(sprite, px + margin, py + margin)
+
+    def draw_actors(
+        self,
+        player: Actor,
+        ghosts: list[tuple[Actor, str]],
+        progress: float,
+        power_left: float,
+    ) -> None:
         dot = max(3, self.cell_size * 3 // 4)
-        for name in self.movers:
-            if name != "player":
-                self._draw_actor(name, dot, GHOST_COLOR)
-        self._draw_actor("player", dot, PLAYER_COLOR)
-
-    def _draw_actor(self, name: str, dot: int, color: Color) -> None:
-        pixel = self.actor_pixel(name)
-        if pixel is not None:
-            self._draw_square_at(pixel[0], pixel[1], dot, color)
+        for index, (actor, state) in enumerate(ghosts):
+            px, py = self._slide(actor, progress)
+            color = GHOST_COLORS[index % len(GHOST_COLORS)]
+            for name in self._ghost_layers(index, actor, state, power_left):
+                self._draw_sprite(name, px, py, dot, color)
+        px, py = self._slide(player, progress)
+        name = self._player_sprite_name(player)
+        self._draw_sprite(name, px, py, dot, PLAYER_COLOR)
 
     def draw_frame(
         self,
         pacgums: Iterable[Position],
         super_pacgums: Iterable[Position],
+        player: Actor,
+        ghosts: list[tuple[Actor, str]],
+        progress: float,
+        power_left: float,
     ) -> None:
+
         self.canvas.clear(BACKGROUND)
         self.draw_maze()
         self.draw_pellets(pacgums, super_pacgums)
-        self.draw_actors()
+        self.draw_actors(player, ghosts, progress, power_left)
         
