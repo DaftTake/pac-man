@@ -82,8 +82,8 @@ NAMES_OF_GHOSTS_PACMAN: tuple[str, ...] = (
 )
 
 LEG_INTERVAL = 0.15
-BLINK_INTERVAL = 0.2
-BLINK_TIME = 2.0
+BLINK_INTERVAL = 0.2 # xhal dail lwa9et li kayb9a ybdel bin blue ou white 2s before power effect end. 
+BLINK_TIME = 2.0 # xhal dail lwa9et li kayb9a ybdel bin blue ou white 2s before power effect end.
 #---
 ANIM_INTERVAL = 0.1
 
@@ -241,11 +241,10 @@ class Renderer:
         self.sprite_size: int = 0
         self.images: dict[str, Image] = {}
 
-        #---
         self.directions: dict[str, str] = {}
-        self.anim: float = 0.0
+        self.anim: float = 0.0 # animation time for player and ghosts.
 
-        #-----
+
     # The method calculates:
     # 1. How many rows the maze has.
     # 2. How many columns it has.
@@ -355,17 +354,19 @@ class Renderer:
         px, py = self.cell_to_pixel(position)
         self._draw_square_at(px, py, dot, color)
 
-    def _slide(self, actor: Actor, progress: float) -> tuple[int, int]:
-
+#----------
+    def _adress(self, actor: Actor, progress: float) -> tuple[int, int]:
         x0, y0 = self.cell_to_pixel(actor[0])
         x1, y1 = self.cell_to_pixel(actor[1])
-        t = max(0.0, min(1.0, progress))
+        t = max(0.0, min(1.0, progress)) # progress is a value between 0 and 1 chhal daz dail lwa9et ma bin movement dail player ou ghots.
         return round(x0 + (x1 - x0) * t), round(y0 + (y1 - y0) * t)
-#----------
 
     def tick(self, dt: float) -> None:
         self.anim += dt
 
+    # this method kadir checking 3la direction dial (P^G) and save last direction if not moving.
+    # had l method kandiroha ghir bach na9der ndir managment l rasem dail player ou ghots.
+    # bach na3ref f kola mra ax ghadu natbe3 wach eays kiachouf up.down y player wach fem left/r
     def _face(self, key: str, actor: Actor, default: str) -> str:
         previous, current = actor
         delta = (current[0] - previous[0], current[1] - previous[1])
@@ -374,36 +375,46 @@ class Renderer:
             self.directions[key] = name
         return self.directions.get(key, default)
 
-    def _player_sprite_name(self, actor: Actor) -> str:
+    # if player is moving, we switch between open and closed if not we still do last direction and open mouth.
+    def _player_close_open(self, actor: Actor) -> str:
         facing = self._face("player", actor, "right")
         moving = actor[0] != actor[1]
         if moving and int(self.anim / ANIM_INTERVAL) % 2 == 1:
-            return "pacman_closed"
+            return "pacman_closed" 
         return f"pacman_{facing}"
 
     def _ghost_layers(
         self, index: int, actor: Actor, state: str, power_left: float
     ) -> list[str]:
         facing = self._face(f"ghost{index}", actor, "left")
-        leg = "a" if int(self.anim / LEG_INTERVAL) % 2 == 0 else "b"
-        if state in ("waiting", "eaten"):
+
+        if int(self.anim / LEG_INTERVAL) % 2 == 0:
+            leg = "a" 
+        else:
+            leg = "b"
+
+        # if i eat the ghost, we only draw the eyes of last moment.
+        if state in ("waiting"): # eaten
             return [f"eyes_{facing}"]
+
         if state == "frightened":
             blink = (
-                power_left < BLINK_TIME
-                and int(self.anim / BLINK_INTERVAL) % 2 == 1
+                power_left < BLINK_TIME # time li b9a men power effect dial super pacgum 2s 9reb ysali.
+                and int(self.anim / BLINK_INTERVAL) % 2 == 1 # 0.2s kiwali byed ou blue. like rah 9rib yssali
             )
-            return [f"edible_{'white' if blink else 'blue'}_{leg}"]
+            if blink:
+                color = "white"
+            else:
+                color = "blue"
+            return [f"edible_{color}_{leg}"]
+
         color = GHOST_COLOR_NAMES[index % len(GHOST_COLOR_NAMES)]
         return [f"ghost_{color}_{leg}", f"eyes_{facing}"]
 
-    def _draw_sprite(
-        self, name: str, px: int, py: int, dot: int, fallback: Color
+    def _draw_images(
+        self, name: str, px: int, py: int, fallback: Color
     ) -> None:
         sprite = self.images.get(name)
-        if sprite is None:
-            self._draw_square_at(px, py, dot, fallback)
-            return
         margin = (self.cell_size - self.sprite_size) // 2
         self.canvas.draw_image(sprite, px + margin, py + margin)
 
@@ -414,15 +425,15 @@ class Renderer:
         progress: float,
         power_left: float,
     ) -> None:
-        dot = max(3, self.cell_size * 3 // 4)
         for index, (actor, state) in enumerate(ghosts):
-            px, py = self._slide(actor, progress)
+            px, py = self._adress(actor, progress) #--
             color = GHOST_COLORS[index % len(GHOST_COLORS)]
             for name in self._ghost_layers(index, actor, state, power_left):
-                self._draw_sprite(name, px, py, dot, color)
-        px, py = self._slide(player, progress)
-        name = self._player_sprite_name(player)
-        self._draw_sprite(name, px, py, dot, PLAYER_COLOR)
+                # continue
+                self._draw_images(name, px, py, color)
+        px, py = self._adress(player, progress)
+        name = self._player_close_open(player)
+        self._draw_images(name, px, py, PLAYER_COLOR)
 
     def draw_frame(
         self,
