@@ -15,7 +15,7 @@ GHOST_COLORS: tuple[Color, ...] = (
     (255, 184, 82),
 )
 
-HUD_HEIGHT = 40
+HUD_HEIGHT = 120
 
 BACKGROUND: Color = (20, 20, 30)
 WALL: Color = (0,255,255) # (255, 255, 0) (0, 0, 255)
@@ -203,32 +203,6 @@ class Canvas:
         self._screen.blit(image, (x, y)) # draw the image on the screen at (x, y)
         # mlx_put_image_to_window(self._mlx, self._window, image, x, y).
 
-    def update(self, position: Position, interval: float, dt: float) -> None:
-        self.interval = max(interval, 0.001)
-        
-        #---
-        self.anim += dt
-        #---
-
-        if position == self.current:
-            self.elapsed += dt
-            return
-
-        delta = (position[0] - self.current[0], position[1] - self.current[1])
-        name = STEP_NAMES.get(delta)
-        if name is None:
-            self.previous = position
-            self.elapsed = self.interval
-        else:
-            self.previous = self.current
-            self.direction = name
-            self.elapsed = 0.0
-        self.current = position
-    # calculate the progress of the movement from previous cell to current cell  0.0 to 1.0.
-    @property
-    def progress(self) -> float:
-        return min(1.0, self.elapsed / self.interval)
-
 class Renderer:
     def __init__(self, canvas: Canvas) -> None: # canvas is an instance of the Canvas class that will be used for rendering
         self.canvas: Canvas = canvas
@@ -270,7 +244,7 @@ class Renderer:
         # 800 - 550 = 250 we have 250 pixels  of free spqce:
         # we divide by 2 we want the same free space on the left and right.
         self.offset_x = (self.canvas.width - columns * self.cell_size) // 2
-        self.offset_y = (area_height - rows * self.cell_size) // 2
+        self.offset_y = HUD_HEIGHT + (area_height - rows * self.cell_size) // 2
         self.maze = maze
         
         self.sprite_size = max(3, self.cell_size * 80 // 100) # 75% from cell sice
@@ -279,7 +253,7 @@ class Renderer:
             path = (PATH_IMAGES / f"{name}.png")
 
             image = self.canvas.load_image(
-                path,
+                str(path),
                 self.sprite_size,
                 self.sprite_size
             )
@@ -354,7 +328,6 @@ class Renderer:
         px, py = self.cell_to_pixel(position)
         self._draw_square_at(px, py, dot, color)
 
-#----------
     def _adress(self, actor: Actor, progress: float) -> tuple[int, int]:
         x0, y0 = self.cell_to_pixel(actor[0])
         x1, y1 = self.cell_to_pixel(actor[1])
