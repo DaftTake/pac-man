@@ -5,14 +5,15 @@ from src.ui.renderer import Canvas, Renderer
 
 DIRECTIONS = ("up", "down", "left", "right")
 
+WINDOW_WIDTH = 1800
+WINDOW_HEIGHT = 960
 
 def main() -> None:
     """Show the first level with the real engine."""
     config = ConfigLoader("config.json").load()
     maze = create_maze(config.levels[0], config.seed)
     engine = GameEngine(config, maze)
-
-    canvas = Canvas(800, 640, "Pac-Man")
+    canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
     renderer = Renderer(canvas)
     renderer.set_level(maze)
 
@@ -37,6 +38,7 @@ def main() -> None:
             )
             for ghost in engine.ghosts
         ]
+        # print(f"ghosts: {ghosts}")
         renderer.tick(dt)
         renderer.draw_frame(
             engine.pellets.pacgums,
