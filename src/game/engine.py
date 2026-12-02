@@ -23,7 +23,7 @@ class GameEngine:
         self.game_over = False
         self.cheats = CheatMode()
 
-        self.MOVE_INTERVAL = 0.125
+        self.MOVE_INTERVAL = 0.25
         self.POWER_DURATION = 6.0
         self.GHOST_RES_DELAY = 5.0
         self.SCATTER_DURATION = 3.0
@@ -274,4 +274,3 @@ class GameEngine:
                 # one collision step can only remove one life
                 return True
         return False
-
