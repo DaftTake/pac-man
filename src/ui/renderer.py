@@ -397,6 +397,7 @@ class Renderer:
         ghosts: list[tuple[Actor, str]],
         progress: float,
         power_left: float,
+        player_progress: float,
     ) -> None:
         for index, (actor, state) in enumerate(ghosts):
             px, py = self._adress(actor, progress) #--
@@ -404,7 +405,7 @@ class Renderer:
             for name in self._ghost_layers(index, actor, state, power_left):
                 # continue
                 self._draw_images(name, px, py, color)
-        px, py = self._adress(player, progress)
+        px, py = self._adress(player, player_progress)
         name = self._player_close_open(player)
         self._draw_images(name, px, py, PLAYER_COLOR)
 
@@ -416,10 +417,11 @@ class Renderer:
         ghosts: list[tuple[Actor, str]],
         progress: float,
         power_left: float,
+        player_progress: float,
     ) -> None:
 
         self.canvas.clear(BACKGROUND)
         self.draw_maze()
         self.draw_pellets(pacgums, super_pacgums)
-        self.draw_actors(player, ghosts, progress, power_left)
+        self.draw_actors(player, ghosts, progress, power_left, player_progress)
         

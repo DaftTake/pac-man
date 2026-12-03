@@ -47,6 +47,7 @@ def main() -> None:
             ghosts,
             engine.get_movement_progress(),
             engine.power_remaining,
+            engine.get_player_movement_progress(),
         )
         dt = canvas.present()
     canvas.close()
