@@ -2,6 +2,7 @@ from src.config.loader import ConfigLoader
 from src.game.engine import GameEngine
 from src.maze.adapter import create_maze
 from src.ui.renderer import Canvas, Renderer
+from src.ui.hud import Hud
 
 DIRECTIONS = ("up", "down", "left", "right")
 
@@ -16,11 +17,12 @@ def main() -> None:
     canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
     renderer = Renderer(canvas)
     renderer.set_level(maze)
+    hud = Hud(canvas)
 
     dt = 0.0
     while not canvas.should_close():
         for key in canvas.poll_keys():
-            print(f"key: {key}")
+            # print(f"key: {key}")
             if key in DIRECTIONS:
                 engine.request_direction(key)
             elif key == "pause":
@@ -48,6 +50,14 @@ def main() -> None:
             engine.get_movement_progress(),
             engine.power_remaining,
             engine.get_player_movement_progress(),
+        )
+        hud.draw_all(
+            engine.score,
+            engine.player.lives,
+            1,
+            len(config.levels),
+            engine.time_remaining,
+            [],
         )
         dt = canvas.present()
     canvas.close()

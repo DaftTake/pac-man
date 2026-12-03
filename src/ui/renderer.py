@@ -111,6 +111,8 @@ class Canvas:
 
         self._screen = pygame.display.set_mode((width, height))
 
+        self._font = pygame.font.Font(None, 24)
+
         pygame.display.set_caption(title) # Set the window title
 
         # 3la hseb system katrje3 wahed l value like hio lwa9et.
@@ -125,6 +127,10 @@ class Canvas:
     ) -> None:
         self._screen.fill(color, (x, y, w, h)) # fill a rectangle with the specified color at (x, y) with width w and height h
 
+    def draw_text(self, text: str, x: int, y: int, color: Color) -> None:
+        image = self._font.render(text, True, color)
+        self._screen.blit(image, (x, y))
+    
     # update the window and return the time bte 2 frames.
     def present(self) -> float:
         pygame.display.flip()
