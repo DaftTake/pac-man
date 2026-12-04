@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "flake8>=7.4.1",
+    "mazegenerator==2.1.0",
     "pygame>=2.6.1",
 ]
 

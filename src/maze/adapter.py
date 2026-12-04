@@ -17,7 +17,7 @@ The player cannot move into that cell.
 import random
 from dataclasses import dataclass
 
-from src.mazegenerator import MazeGenerator
+from mazegenerator import MazeGenerator
 from src.config.loader import LevelConfig
 
 Position = tuple[int, int]
@@ -210,6 +210,9 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
             perfect=False,
             seed=seed,
         )
+        grid = [row.copy() for row in generator.maze]
+        entry = generator.maze_entry
+        exit_cell = generator.maze_exit
     except Exception as exc:
         raise ValueError(f"Maze generation failed: {exc}") from exc
 
@@ -218,12 +221,6 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
     #
     # We want our own copy of the maze.
     # This helps us avoid changes to the generator's original lists.
-    grid: list[list[int]] = []
-
-    # Copy one row at a time.
-    for row in generator.maze:
-        copied_row = row.copy()
-        grid.append(copied_row)
 
     # Check that the maze has at least one row and one cell.
     if not grid or not grid[0]:
@@ -234,16 +231,22 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
         raise ValueError("Maze generator returned uneven grid rows")
 
     # Valid wall values are numbers from 0 to 15.
-    if any(value < 0 or value > 15 for row in grid for value in row):
-        raise ValueError("Maze generator returned an invalid wall mask")
+    for row in grid:
+        for value in row:
+            if type(value) is not int or value < 0 or value > 15:
+                raise ValueError("Maze generator returned an invalid wall mask")
 
     # Get the maze size from the grid.
     width = len(grid[0])
     height = len(grid)
 
     # Get the entry and exit positions from MazeGenerator.
-    entry = generator.maze_entry
-    exit_cell = generator.maze_exit
+    for position in (entry, exit_cell):
+        if type(position) is not tuple or len(position) != 2:
+            raise ValueError("Maze generator returned invalid entry or exit")
+        for value in position:
+            if type(value) is not int:
+                raise ValueError("Maze generator returned invalid entry or exit")
 
     # Check that the entry and exit are not blocked.
     if not is_traversable(grid, *entry):

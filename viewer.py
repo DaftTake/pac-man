@@ -1,17 +1,25 @@
-from src.config.loader import ConfigLoader
-from src.game.engine import GameEngine
-from src.maze.adapter import create_maze
-from src.ui.renderer import Canvas, Renderer
-from src.ui.hud import Hud
 
 DIRECTIONS = ("up", "down", "left", "right")
 
 WINDOW_WIDTH = 1800
 WINDOW_HEIGHT = 960
 
-def main() -> None:
+def main(config_path: str = "config.json") -> None:
     """Show the first level with the real engine."""
-    config = ConfigLoader("config.json").load()
+    from src.config.loader import ConfigLoader
+    from src.game.engine import GameEngine
+    from src.game.highscores import HighscoreManager
+    from src.ui.renderer import Canvas, Renderer
+    from src.ui.hud import Hud
+    loader = ConfigLoader(config_path)
+    config = loader.load()
+    for warning in loader.warnings:
+        print(f"[WARNING] {warning}")
+    highscores = HighscoreManager(config.highscore_filename, config_path)
+    highscores.load()
+    for warning in highscores.warnings:
+        print(f"[WARNING] {warning}")
+    from src.maze.adapter import create_maze
     maze = create_maze(config.levels[0], config.seed)
     engine = GameEngine(config, maze)
     canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
@@ -64,4 +72,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ImportError, ValueError, OSError) as exc:
+        print(f"[ERROR] {exc}")
+        raise SystemExit(1)

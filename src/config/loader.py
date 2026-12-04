@@ -78,7 +78,7 @@ class ConfigLoader:
         result = ""
         for line in lines:
             stripped = line.strip()
-            if  stripped.startswith("#") and  stripped.startswith("//"):
+            if stripped.startswith("#") or stripped.startswith("//"):
                 result += "\n"
             else:
                 result += line
@@ -124,8 +124,14 @@ class ConfigLoader:
         if key == "seed" and value < 0:
             return False
 
-        if key == "highscore_filename" and not value.strip():
-            return False # we shoud handle more detais here.
+        if key == "highscore_filename":
+            filename = Path(value)
+            if (
+                filename.name != value
+                or filename.suffix.lower() != ".json"
+                or filename.name == self.path.name
+            ):
+                return False
 
         return True
     # //////////////// levelss parts
