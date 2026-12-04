@@ -23,57 +23,61 @@ def main(config_path: str = "config.json") -> None:
     maze = create_maze(config.levels[0], config.seed)
     engine = GameEngine(config, maze)
     canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
-    renderer = Renderer(canvas)
-    renderer.set_level(maze)
-    hud = Hud(canvas)
+    try:
+        renderer = Renderer(canvas)
+        renderer.set_level(maze)
+        hud = Hud(canvas)
 
-    dt = 0.0
-    while not canvas.should_close():
-        for key in canvas.poll_keys():
-            # print(f"key: {key}")
-            if key in DIRECTIONS:
-                engine.request_direction(key)
-            elif key == "pause":
-                if engine.paused:
-                    engine.resume()
-                else:
-                    engine.pause()
-        engine.update(dt)
+        dt = 0.0
+        while not canvas.should_close():
+            for key in canvas.poll_keys():
+                # print(f"key: {key}")
+                if key in DIRECTIONS:
+                    engine.request_direction(key)
+                elif key == "pause":
+                    if engine.paused:
+                        engine.resume()
+                    else:
+                        engine.pause()
+            engine.update(dt)
 
-        player = (engine.previous_player_position, engine.player.position)
-        ghosts = [
-            (
-                (engine.previous_ghost_positions[ghost], ghost.position),
-                ghost.state.name.lower(),
+            player = (engine.previous_player_position, engine.player.position)
+            ghosts = [
+                (
+                    (engine.previous_ghost_positions[ghost], ghost.position),
+                    ghost.state.name.lower(),
+                )
+                for ghost in engine.ghosts
+            ]
+            # print(f"ghosts: {ghosts}")
+            renderer.tick(dt)
+            renderer.draw_frame(
+                engine.pellets.pacgums,
+                engine.pellets.super_pacgums,
+                player,
+                ghosts,
+                engine.get_movement_progress(),
+                engine.power_remaining,
+                engine.get_player_movement_progress(),
             )
-            for ghost in engine.ghosts
-        ]
-        # print(f"ghosts: {ghosts}")
-        renderer.tick(dt)
-        renderer.draw_frame(
-            engine.pellets.pacgums,
-            engine.pellets.super_pacgums,
-            player,
-            ghosts,
-            engine.get_movement_progress(),
-            engine.power_remaining,
-            engine.get_player_movement_progress(),
-        )
-        hud.draw_all(
-            engine.score,
-            engine.player.lives,
-            1,
-            len(config.levels),
-            engine.time_remaining,
-            [],
-        )
-        dt = canvas.present()
-    canvas.close()
+            hud.draw_all(
+                engine.score,
+                engine.player.lives,
+                1,
+                len(config.levels),
+                engine.time_remaining,
+                [],
+            )
+            dt = canvas.present()
+    finally:
+        canvas.close()
 
 
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        pass
     except (ImportError, ValueError, OSError) as exc:
         print(f"[ERROR] {exc}")
         raise SystemExit(1)
