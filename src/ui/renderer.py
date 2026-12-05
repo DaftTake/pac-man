@@ -19,6 +19,7 @@ HUD_HEIGHT = 120
 
 BACKGROUND: Color = (20, 20, 30)
 WALL: Color = (0,255,255) # (255, 255, 0) (0, 0, 255)
+WALL_THICKNESS = 1
 BLOCKED: Color = (50, 80, 210)
 
 PLAYER_COLOR: Color = (255, 230, 0)
@@ -119,13 +120,20 @@ class Canvas:
         # katrje3 wahed l value li hia time mkihmnach mnin kiabda meis kiahmna vules dail 3 called.
         self._last_frame: float = time.perf_counter()
 
-    def clear(self, color: Color) -> None:
+    def clear(self, color: Color) -> None: # mlx_clear_window
         self._screen.fill(color) # fill the entire screen with the specified color
 
+    def new_image(self, width: int, height: int) -> Image:
+        return pygame.Surface((width, height), pygame.SRCALPHA)
+
+    @staticmethod
     def fill_rect(
-        self, x: int, y: int, w: int, h: int, color: Color
+        image: Image, x: int, y: int, w: int, h: int, color: Color
     ) -> None:
-        self._screen.fill(color, (x, y, w, h)) # fill a rectangle with the specified color at (x, y) with width w and height h
+        image_w, image_h = image.get_size()
+        for py in range(max(0, y), min(image_h, y + h)):
+            for px in range(max(0, x), min(image_w, x + w)):
+                image.set_at((px, py), color)
 
     def draw_text(self, text: str, x: int, y: int, color: Color) -> None:
         image = self._font.render(text, True, color)
@@ -225,6 +233,10 @@ class Renderer:
         self.anim: float = 0.0 # animation time for player and ghosts.
 
 
+        self.maze_layer: Image | None = None
+        self.pacgum_image: Image | None = None
+        self.super_image: Image | None = None
+
     # The method calculates:
     # 1. How many rows the maze has.
     # 2. How many columns it has.
@@ -266,6 +278,9 @@ class Renderer:
             self.images[name] = image
         self.directions = {}
 
+        self._build_maze_layer(maze)
+        self._build_pellet_images()
+
     # It converts a maze position into a screen pixel position.
     # Why do we need this?
     # Because the maze works with cells, but Pygame draws using pixels.
@@ -281,58 +296,76 @@ class Renderer:
             self.offset_y + y * self.cell_size,
         )
 
-    def draw_maze(self) -> None:
-        if self.maze is None:
-            return
+    def _build_maze_layer(self, maze: MazeData) -> None:
+        """Draw the walls once, in a transparent image.
 
-        canvas = self.canvas
+        This uses set_at (slow), so it runs once per level and never
+        inside the frame loop.
+        """
         size = self.cell_size
-        thick = max(1, 0) # the thickness of the walls in pixels. (1)
+        thick = WALL_THICKNESS
+        fill = self.canvas.fill_rect
+        layer = self.canvas.new_image(
+            len(maze.grid[0]) * size, len(maze.grid) * size
+        )
 
-        for y, row in enumerate(self.maze.grid):
+        for y, row in enumerate(maze.grid):
             for x, value in enumerate(row):
-                px, py = self.cell_to_pixel((x, y))
+                px, py = x * size, y * size
 
                 if value == 15:
-                    canvas.fill_rect(px, py, size, size, BLOCKED)
+                    fill(layer, px, py, size, size, BLOCKED)
                     continue
 
-                if value & NORTH: # here we chech if the north wall is present in the cell. binary.
-                    canvas.fill_rect(px, py, size, thick, WALL)
-                if value & EAST: # kandiro haka bac hndiro izaha l wall f limen dail cell hitach les condoni kikaonof lawel dail cell so kanzido 3lih size bach yemchi to right walakin ila darna px + size ghir nixan l wall ghadi ytarsem 3la bra dial cell dakchi 3lech kan9aso thck bach lhit yrje3 l lor w ytasem f dakhel dail cel
-                    canvas.fill_rect(px + size - thick, py, thick, size, WALL)
+                if value & NORTH:
+                    fill(layer, px, py, size, thick, WALL)
+                if value & EAST:
+                    fill(layer, px + size - thick, py, thick, size, WALL)
                 if value & SOUTH:
-                    canvas.fill_rect(px, py + size - thick, size, thick, WALL)
+                    fill(layer, px, py + size - thick, size, thick, WALL)
                 if value & WEST:
-                    canvas.fill_rect(px, py, thick, size, WALL)
-        
+                    fill(layer, px, py, thick, size, WALL)
+        self.maze_layer = layer
+
+    def _build_pellet_images(self) -> None:
+        """Build the two small images used for every pellet."""
+        small = max(2, self.cell_size // 5)  # pacgum: 20% of a cell
+        big = max(4, self.cell_size // 2)  # super-pacgum: 50% of a cell
+        self.pacgum_image = self._make_dot(small, PACGUM_COLOR)
+        self.super_image = self._make_dot(big, SUPER_PACGUM_COLOR)
+
+    def _make_dot(self, size: int, color: Color) -> Image:
+        """Create a square image filled with one color."""
+        image = self.canvas.new_image(size, size)
+        self.canvas.fill_rect(image, 0, 0, size, size, color)
+        return image
+
+    def draw_maze(self) -> None:
+        """Draw the prebuilt maze image (one draw_image per frame)."""
+        if self.maze_layer is None:
+            return
+        self.canvas.draw_image(self.maze_layer, self.offset_x, self.offset_y)
+
     def draw_pellets(
         self,
-        pacgums: Iterable[Position], # this pacgum is somthing that can be looped over them and Position is type of the elements in the iterable.
+        pacgums: Iterable[Position],
         super_pacgums: Iterable[Position],
     ) -> None:
-
-        small = max(2, self.cell_size // 5) # how many pixels the pacgum will be drawn on the screen.so pacgum is just 20% of the cell size. 
-        big = max(4, self.cell_size // 2) # how many pixels the super pacgum ... 50% of the cell size.
-
+        """Draw the pellets that are not eaten yet."""
+        if self.pacgum_image is None or self.super_image is None:
+            return
         for position in pacgums:
-            self._draw_dot(position, small, PACGUM_COLOR)
+            self._draw_centered(self.pacgum_image, position)
         for position in super_pacgums:
-            self._draw_dot(position, big, SUPER_PACGUM_COLOR)
+            self._draw_centered(self.super_image, position)
 
-    # this method draws a square at cell.
-    # using Pixel coordinates (px, py).
-    def _draw_square_at(
-        self, px: int, py: int, dot: int, color: Color
-    ) -> None:
-        margin = (self.cell_size - dot) // 2 # lmasfa between lbadya dial cell w lbadya dial dail square.
-        self.canvas.fill_rect(px + margin, py + margin, dot, dot, color)
-
-    # this method draws a dot at a given position.
-    # and he calle the _draw_square_at method to draw the dot.
-    def _draw_dot(self, position: Position, dot: int, color: Color) -> None:
+    def _draw_centered(self, image: Image, position: Position) -> None:
+        """Draw an image in the middle of a cell."""
         px, py = self.cell_to_pixel(position)
-        self._draw_square_at(px, py, dot, color)
+        width, height = image.get_size()
+        margin_x = (self.cell_size - width) // 2
+        margin_y = (self.cell_size - height) // 2
+        self.canvas.draw_image(image, px + margin_x, py + margin_y)
 
     def _adress(self, actor: Actor, progress: float) -> tuple[int, int]:
         x0, y0 = self.cell_to_pixel(actor[0])
@@ -430,4 +463,3 @@ class Renderer:
         self.draw_maze()
         self.draw_pellets(pacgums, super_pacgums)
         self.draw_actors(player, ghosts, progress, power_left, player_progress)
-        

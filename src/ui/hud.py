@@ -42,17 +42,25 @@ class Hud:
             ICON_SIZE,
             ICON_SIZE
         )
+        #----
+        # self.panel: Image = self._build_panel()
 
+    # def _build_panel(self) -> Image:
+    #     panel = self.canvas.new_image(self.width, self.height)
+    #     fill = self.canvas.fill_rect
+    #     fill(panel, 0, 0, self.width, self.height, BACKGROUND_COLOR)
+    #     fill(
+    #         panel,
+    #         0,
+    #         self.height - LINE_THICKNESS,
+    #         self.width,
+    #         LINE_THICKNESS,
+    #         SEPARATOR_COLOR,
+    #     )
+    #     return panel
 
-    def _draw_panel(self) -> None:
-        self.canvas.fill_rect(0, 0, self.width, self.height, BACKGROUND_COLOR)
-        self.canvas.fill_rect(
-            0,
-            self.height - LINE_THICKNESS,
-            self.width,
-            LINE_THICKNESS,
-            SEPARATOR_COLOR
-        )
+    # def _draw_panel(self) -> None:
+    #     self.canvas.draw_image(self.panel, 0, 0)
     
     def _draw_state(
         self,
@@ -95,10 +103,11 @@ class Hud:
         lives: int,
         level: int,
         total_level: int,
-        time_left,
-        cheats: [str]
+        time_left: float,
+        cheats: list[str]
         ) -> None:
-        self._draw_panel()
+        # self._draw_panel()
+
         self._draw_state(SCORE, "SCORE", str(score))
         self._draw_state(LEVEL, "LEVEL", f"{level} / {total_level}")
 

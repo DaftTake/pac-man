@@ -9,7 +9,11 @@
   "points_per_ghost": 200,
 
   "levels": [
+<<<<<<< HEAD
     { "width": 20, "height": 20},
+=======
+    { "width": 29, "height": 13},
+>>>>>>> a460dd5 (refactor(renderer): cache static maze and pellets using pixel-level set_at)
     { "width": 25, "height": 51}
   ]
 }
