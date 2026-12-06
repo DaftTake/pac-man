@@ -23,3 +23,11 @@ class CheatMode:
         requested = self.skip_level_requested
         self.skip_level_requested = False
         return requested
+
+    def active_labels(self) -> list[str]:
+        if not self.enabled:
+            return []
+        labels = ["ON"]
+        if self.invincible:
+            labels.append("INVINCIBLE")
+        return labels

@@ -39,6 +39,12 @@ def main(config_path: str = "config.json") -> None:
                         engine.resume()
                     else:
                         engine.pause()
+                elif key == "cheat":
+                    engine.cheats.toggle_enabled()
+                elif key == "invincible":
+                    engine.cheats.toggle_invincible()
+                elif key == "skip":
+                    engine.cheats.request_skip_level()
             engine.update(dt)
 
             player = (engine.previous_player_position, engine.player.position)
@@ -66,7 +72,7 @@ def main(config_path: str = "config.json") -> None:
                 1,
                 len(config.levels),
                 engine.time_remaining,
-                [],
+                engine.cheats.active_labels(),
             )
             dt = canvas.present()
     finally:

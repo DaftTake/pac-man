@@ -93,7 +93,7 @@ class Hud:
             return
         
         x = TIME * self.column_width + MARGIN
-        text = "CHAT: " + ", ".join(cheats)
+        text = "CHEAT: " + ", ".join(cheats)
         self.canvas.draw_text(text, x, CHEAT_Y, CHEAT_MODE_COLORE)
 
 

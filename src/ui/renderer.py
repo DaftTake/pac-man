@@ -37,6 +37,10 @@ KEY_NAMES: dict[int, str] = {
     pygame.K_d: "right",
     pygame.K_p: "pause",
     pygame.K_ESCAPE: "pause",
+
+    pygame.K_c: "cheat",
+    pygame.K_i: "invincible",
+    pygame.K_k: "skip",
 }
 
 
