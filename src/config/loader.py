@@ -11,16 +11,18 @@ from .defaults import (
 )
 from typing import Optional
 
-# walid bla manhtaj naxreh data class :)
-# na9der ndirl level = LevelConfig(width=walid, height=moussa) 
+
 @dataclass
 class LevelConfig:
+    """Keep the dimensions together so each level can have its own size."""
+
     width: int
     height: int
 
-# hna dataclass ghadi tsahel 3lina lkhamda, accses-> obj.walid
+
 @dataclass
 class GameConfig:
+    """Give game code named settings after the loader checks the raw JSON."""
 
     highscore_filename: str
     seed: int
@@ -29,52 +31,58 @@ class GameConfig:
     points_per_pacgum: int
     points_per_super_pacgum: int
     points_per_ghost: int
+    # Give each config its own list so edits cannot leak between games.
     levels: List[LevelConfig] = field(default_factory=list)
 
-# had ster field(default_factory=list) fiels hia funt men dataclass
-# darnaha hitach ghadi yatra error ila darna empty list like [] hitach "[]" mutable
 
 class ConfigLoader:
+    """Collect warnings so one bad setting does not stop the game loading."""
+
     def __init__(self, path: str) -> None:
         self.path = Path(path)
-        self.warnings: List[str] = [] # darna hadi hitach khasna nkamlo men ba3ed
-        # na9raw had errors li 3andana ou natba3hom without stoping..
+        self.warnings: List[str] = []
 
     def _read_raw(self) -> Dict[str, Any]:
+        """Use one file warning instead of a warning for every missing key."""
         try:
+            # Accept a UTF-8 file with or without a byte order mark.
             with open(self.path, "r", encoding="utf-8-sig") as f:
-                lines: List[str] = f.readlines() # returned list of stringes
+                lines: List[str] = f.readlines()
         except FileNotFoundError:
             self.warnings.append(
                 f"Config file '{self.path}' not found. Using defaults."
             )
-            return {}
+            return DEFAULT_CONFIG
         except (OSError, UnicodeDecodeError) as e:
             self.warnings.append(
                 f"Could not read '{self.path}' ({e}). Using defaults."
             )
-            return {}
+            return DEFAULT_CONFIG
 
         cleaned = self._strip_comments(lines)
 
         try:
             data = json.loads(cleaned)
-        except json.JSONDecodeError as exc:
+        except ValueError as exc:
+            # This covers broken JSON and integers too long for Python.
             self.warnings.append(
                 f"Invalid JSON in '{self.path}' ({exc}). Using defaults."
             )
-            return {}
+            return DEFAULT_CONFIG
 
         if not isinstance(data, dict):
             self.warnings.append(
                 "Config root must be a JSON object. Using defaults."
             )
-            return {}
+            return DEFAULT_CONFIG
 
         return data
 
     def _strip_comments(self, lines: List[str]) -> str:
-
+        """
+        Replace whole comment lines with newlines to preserve JSON error
+        line numbers. Keep markers inside JSON strings intact.
+        """
         result = ""
         for line in lines:
             stripped = line.strip()
@@ -85,13 +93,19 @@ class ConfigLoader:
         return result
 
     def _merge_with_defaults(self, raw: Dict[str, Any]) -> Dict[str, Any]:
+        """Warn before replacing a missing or invalid setting."""
         result: Dict[str, Any] = {}
 
         for key, default_value in DEFAULT_CONFIG.items():
+            # Each level has its own dimensions to check.
             if key == "levels":
-                continue  # handled separately by _validate_levels
+                continue
 
-            value = raw.get(key, default_value)
+            # The config itself may already be named highscores.json.
+            if key == "highscore_filename" and default_value == self.path.name:
+                default_value = "game_scores.json"
+
+            value = raw.get(key)
             if not self._is_valid_scalar(key, value, default_value):
                 self.warnings.append(
                     f"Invalid or missing '{key}', using default "
@@ -103,10 +117,12 @@ class ConfigLoader:
 
         return result
 
-    def _is_valid_scalar(
-        self, key: str, value: Any, default: Any
-    ) -> bool:
-
+    def _is_valid_scalar(self, key: str, value: Any, default: Any) -> bool:
+        """
+        Check the expected type before comparing values against their
+        limits.
+        """
+        # Python treats bool as a kind of int. True must not become one life.
         if isinstance(default, int) and not isinstance(default, bool):
             if not isinstance(value, int) or isinstance(value, bool):
                 return False
@@ -121,9 +137,11 @@ class ConfigLoader:
         if key.startswith("points_per_") and value < 0:
             return False
 
-        if key == "seed" and value < 0:
+        # Zero requests a random maze, which is reserved for later levels.
+        if key == "seed" and value <= 0:
             return False
 
+        # Keep saves beside the config and reject the config's own filename.
         if key == "highscore_filename":
             filename = Path(value)
             if (
@@ -134,12 +152,14 @@ class ConfigLoader:
                 return False
 
         return True
-    # //////////////// levelss parts
 
     def _validate_single_level(
         self, entry: Any, index: int
     ) -> Optional[LevelConfig]:
-
+        """
+        Skip a malformed entry, but replace a bad dimension independently so
+        the other dimension can still be used.
+        """
         if not isinstance(entry, dict):
             self.warnings.append(
                 f"Level #{index + 1} is not a valid object, skipping."
@@ -148,33 +168,39 @@ class ConfigLoader:
 
         default = DEFAULT_CONFIG["levels"][0]
 
-        width = entry.get("width", default["width"])
-        if not isinstance(width, int) or isinstance(width, bool) or not (
-            MIN_LEVEL_SIZE <= width <= MAX_LEVEL_WIDTH
+        width = entry.get("width")
+        if (
+            not isinstance(width, int)
+            or isinstance(width, bool)
+            or not (MIN_LEVEL_SIZE <= width <= MAX_LEVEL_WIDTH)
         ):
             self.warnings.append(
-                f"Level #{index}: invalid 'width', using default "
-                f"({default['width']})."
+                f"Level #{index + 1}: missing or invalid 'width', using "
+                f"default ({default['width']})."
             )
             width = default["width"]
 
-        height = entry.get("height", default["height"])
-        if not isinstance(height, int) or isinstance(height, bool) or not (
-            MIN_LEVEL_SIZE <= height <= MAX_LEVEL_HEIGHT
+        height = entry.get("height")
+        if (
+            not isinstance(height, int)
+            or isinstance(height, bool)
+            or not (MIN_LEVEL_SIZE <= height <= MAX_LEVEL_HEIGHT)
         ):
             self.warnings.append(
-                f"Level #{index}: invalid 'height', using default "
-                f"({default['height']})."
+                f"Level #{index + 1}: missing or invalid 'height', using "
+                f"default ({default['height']})."
             )
             height = default["height"]
 
         return LevelConfig(width=width, height=height)
 
-
     def _validate_levels(self, raw_levels: Any) -> List[LevelConfig]:
+        """
+        Keep valid levels in order and fill any gaps with default levels.
+        """
         levels: List[LevelConfig] = []
 
-        if isinstance(raw_levels, list):
+        if isinstance(raw_levels, list) and raw_levels:
             for i, entry in enumerate(raw_levels):
                 level = self._validate_single_level(entry, i)
 
@@ -182,33 +208,27 @@ class ConfigLoader:
                     levels.append(level)
         else:
             self.warnings.append(
-                "Missing or invalid 'levels' array. Using default level."
+                "Missing, empty or invalid 'levels' array. Using defaults."
             )
-
-        if not levels:
-            default = DEFAULT_CONFIG["levels"][0]
-            levels.append(
-                LevelConfig(
-                    width=default["width"],
-                    height=default["height"]
-                    )
-            )
-
 
         return self._pad_to_minimum(levels)
 
-    def _pad_to_minimum(
-        self, levels: List[LevelConfig]
-    ) -> List[LevelConfig]:
+    def _pad_to_minimum(self, levels: List[LevelConfig]) -> List[LevelConfig]:
+        """
+        Append default sizes until the minimum is met. Longer lists stay
+        intact.
+        """
         defaults = DEFAULT_CONFIG["levels"]
 
         index = 0
         while len(levels) < MIN_LEVELS:
+            # Wrap around if we need more levels than the default list
+            # contains.
             default_level = defaults[index % len(defaults)]
             levels.append(
                 LevelConfig(
                     width=default_level["width"],
-                    height=default_level["height"]
+                    height=default_level["height"],
                 )
             )
             index += 1
@@ -216,12 +236,20 @@ class ConfigLoader:
         return levels
 
     def load(self) -> GameConfig:
+        """
+        Read the file once and validate simple settings and levels
+        separately.
+        """
         raw = self._read_raw()
         merged = self._merge_with_defaults(raw)
         merged["levels"] = self._validate_levels(raw.get("levels"))
         return self._build_config(merged)
 
     def _build_config(self, merged: Dict[str, Any]) -> GameConfig:
+        """
+        Turn the checked dictionary into the object the rest of the game
+        uses.
+        """
         return GameConfig(
             highscore_filename=merged["highscore_filename"],
             seed=merged["seed"],

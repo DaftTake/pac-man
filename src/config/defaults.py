@@ -1,8 +1,14 @@
 from typing import Any, Dict, List, TypedDict
 
+
 class DefaultLevel(TypedDict):
+    """
+    Describe the width and height keys used before building a LevelConfig.
+    """
+
     width: int
     height: int
+
 
 DEFAULT_HIGHSCORE_FILENAME: str = "highscores.json"
 DEFAULT_SEED: int = 42
@@ -14,6 +20,7 @@ DEFAULT_POINTS_PER_SUPER_PACGUM: int = 50
 DEFAULT_POINTS_PER_GHOST: int = 200
 
 
+# Grow the maze one dimension at a time as the default levels progress.
 DEFAULT_LEVELS: List[DefaultLevel] = [
     {"width": 21, "height": 21},
     {"width": 23, "height": 21},
@@ -35,6 +42,7 @@ MAX_LEVEL_HEIGHT: int = 29
 
 SUPER_PACGUM_COUNT: int = 4
 
+# The loader uses these keys to decide which settings it recognizes.
 DEFAULT_CONFIG: Dict[str, Any] = {
     "highscore_filename": DEFAULT_HIGHSCORE_FILENAME,
     "seed": DEFAULT_SEED,
