@@ -39,7 +39,6 @@ class GameEngine:
         self.config = config
         self.maze = maze
         self.score = 0
-        self.time_remaining = float(config.level_max_time)
         # Ghost time is shared; the player clock allows independent starts.
         self.move_elapsed = 0.0
         self.player_move_elapsed = 0.0
@@ -49,7 +48,8 @@ class GameEngine:
         self.cheats = CheatMode()
 
         self.MOVE_INTERVAL = 0.25
-        self.ghost_move_interval = self.MOVE_INTERVAL
+        self.GHOST_INTERVAL = 0.31
+        self.ghost_move_interval = self.GHOST_INTERVAL
         self.POWER_DURATION = 6.0
         self.GHOST_RES_DELAY = 5.0
         # Keep the full duration for resets and count down a separate value.
@@ -58,6 +58,13 @@ class GameEngine:
         self.player = Player(maze.player_spawn, config.lives)
         self.pellets = Pellets.from_maze(maze)
         self.level_complete = self.pellets.is_empty
+
+        # Give larger mazes more time based on their starting pellet count.
+        count = self.pellets.remaining
+        self.time_limit = float(config.level_max_time)
+        if count > 200:
+            self.time_limit = round(self.time_limit * count / 200)
+        self.time_remaining = self.time_limit
 
         top_left, top_right, bottom_left, bottom_right = maze.ghost_spawns
 
@@ -198,7 +205,7 @@ class GameEngine:
             if self.handle_collisions():
                 # Contact already cost a life; do not charge timeout again.
                 if self.time_remaining == 0 and not self.game_over:
-                    self.time_remaining = float(self.config.level_max_time)
+                    self.time_remaining = self.time_limit
                 return
 
             if reached_cell and self.pellets.is_empty:
@@ -232,7 +239,7 @@ class GameEngine:
         """Lose one life and give surviving players a fresh level timer."""
         self.lose_life()
         if not self.game_over:
-            self.time_remaining = float(self.config.level_max_time)
+            self.time_remaining = self.time_limit
 
     def lose_life(self) -> None:
         """
@@ -283,7 +290,7 @@ class GameEngine:
         """
 
         self.power_remaining = self.POWER_DURATION
-        self.set_ghost_move_interval(self.MOVE_INTERVAL * 2)
+        self.set_ghost_move_interval(self.GHOST_INTERVAL * 2)
 
         for ghost in self.ghosts:
             ghost.make_frightened()
@@ -296,7 +303,7 @@ class GameEngine:
         self.power_remaining -= dt
         if self.power_remaining <= 0:
             self.power_remaining = 0.0
-            self.set_ghost_move_interval(self.MOVE_INTERVAL)
+            self.set_ghost_move_interval(self.GHOST_INTERVAL)
             for ghost in self.ghosts:
                 ghost.end_frightened()
 
@@ -310,7 +317,7 @@ class GameEngine:
         self.player.respawn()
         self.move_elapsed = 0.0
         self.player_move_elapsed = 0.0
-        self.ghost_move_interval = self.MOVE_INTERVAL
+        self.ghost_move_interval = self.GHOST_INTERVAL
         self.scatter_remaining = self.SCATTER_DURATION
         self.previous_player_position = self.player.position
         self.power_remaining = 0.0
