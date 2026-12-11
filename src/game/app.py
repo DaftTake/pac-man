@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from enum import Enum, auto
 
 from src.config.defaults import DEFAULT_HIGHSCORE_FILENAME
 from src.config.loader import GameConfig
@@ -24,7 +23,10 @@ WINDOW_WIDTH = 1800
 WINDOW_HEIGHT = 960
 DIRECTIONS = ("up", "down", "left", "right")
 
+
 class App:
+    """Keep one window for the whole game and one engine per level."""
+
     def __init__(self, config: GameConfig, config_path: str) -> None:
         self.config: GameConfig = config
         self.canvas: Canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
@@ -70,6 +72,8 @@ class App:
         self.score: int = 0
         self.lives: int = config.lives
 
+        # Each screen handles one frame. A state change takes effect next
+        # frame.
         self.steps: dict[str, Callable[[float, list[str]], None]] = {
             "menu": self._step_menu,
             "playing": self._step_playing,
@@ -81,6 +85,7 @@ class App:
         self._update_best_score()
 
     def run(self) -> None:
+        """Read input once per frame and pass it to the current screen."""
         dt = 0.0
         while self.running and not self.canvas.should_close():
             keys = self.canvas.poll_keys()
@@ -88,15 +93,18 @@ class App:
             dt = self.canvas.present()
         self.canvas.close()
 
-    # ---- the steps: one for each state
-
     def _step_menu(self, dt: float, keys: list[str]) -> None:
+        """
+        Act on the first selection so later keys cannot start another
+        screen.
+        """
         for key in keys:
             action = self.main_menu.handle_key(key)
             if action == "start":
                 self._start_game()
                 return
             if action == "highscores":
+                # Rebuild the list on entry so a new score shows up.
                 self.highscores_screen.set_lines(
                     build_highscore_lines(self.manager.scores)
                 )
@@ -111,6 +119,7 @@ class App:
         self.main_menu.draw()
 
     def _step_playing(self, dt: float, keys: list[str]) -> None:
+        """Apply input before updating, then decide whether play continues."""
         engine = self.engine
         if engine is None:
             self._go_to_menu()
@@ -120,6 +129,7 @@ class App:
             if key in DIRECTIONS:
                 engine.request_direction(key)
             elif key == "pause":
+                # Return before update so the pause key freezes this frame too.
                 engine.pause()
                 self.pause_menu.reset()
                 self.state = "paused"
@@ -141,6 +151,7 @@ class App:
             self._draw_game(engine, dt)
 
     def _step_paused(self, dt: float, keys: list[str]) -> None:
+        """Handle the pause menu without advancing the level clock."""
         for key in keys:
             action = self.pause_menu.handle_key(key)
             if action == "resume":
@@ -168,17 +179,20 @@ class App:
         self.instructions_screen.draw()
 
     def _step_name_entry(self, dt: float, keys: list[str]) -> None:
+        """Keep editing until the screen accepts a name, then save once."""
         for key in keys:
             if self.name_screen.handle_key(key) == "submit":
                 self._save_score()
                 self._go_to_menu()
                 return
+        # Commands and typed characters arrive in separate input queues.
         self.name_screen.handle_text(self.canvas.poll_text())
         self.name_screen.draw()
 
-    # ---- the changes of state
-
     def _start_game(self) -> None:
+        """
+        Clear the previous run's score, lives and cheats before level one.
+        """
         self.level_index = 0
         self.score = 0
         self.lives = self.config.lives
@@ -186,8 +200,11 @@ class App:
         self._start_level()
 
     def _start_level(self) -> None:
+        """
+        Build a fresh maze and engine while keeping progress from this run.
+        """
         level = self.config.levels[self.level_index]
-        # The first level uses the seed of the config, the others are random.
+        # Only level one uses the configured seed. Zero asks for a random maze.
         seed = self.config.seed if self.level_index == 0 else 0
         try:
             maze = create_maze(level, seed)
@@ -197,6 +214,7 @@ class App:
             return
 
         engine = GameEngine(self.config, maze)
+        # Reuse the same switches so changing levels keeps active cheats.
         engine.cheats = self.cheats
         engine.score = self.score
         engine.player.lives = self.lives
@@ -205,6 +223,10 @@ class App:
         self.state = "playing"
 
     def _next_level(self, engine: GameEngine) -> None:
+        """
+        Save the old engine's totals before replacing it or declaring
+        victory.
+        """
         self.score = engine.score
         self.lives = engine.player.lives
         self.level_index += 1
@@ -214,19 +236,22 @@ class App:
             self._start_level()
 
     def _finish_game(self, victory: bool) -> None:
+        """Use the same score entry screen for a win and a loss."""
         self.engine = None
         self.name_screen.start(victory, self.score)
         self.state = "name_entry"
 
     def _go_to_menu(self) -> None:
+        """
+        Release the level and refresh the best score after a possible save.
+        """
         self.engine = None
         self._update_best_score()
         self.main_menu.reset()
         self.state = "menu"
 
-    # ---- the helpers
-
     def _draw_game(self, engine: GameEngine, dt: float) -> None:
+        """Pass the engine's movement endpoints and timing to the renderer."""
         player = (engine.previous_player_position, engine.player.position)
         ghosts = [
             (
@@ -234,7 +259,7 @@ class App:
                 ghost.state.name.lower(),
             )
             for ghost in engine.ghosts
-        ]
+            ]
         self.renderer.tick(dt)
         self.renderer.draw_frame(
             engine.pellets.pacgums,
@@ -248,6 +273,7 @@ class App:
         self.hud.draw_all(
             engine.score,
             engine.player.lives,
+            # The list starts at zero, but the HUD counts from one.
             self.level_index + 1,
             len(self.config.levels),
             engine.time_remaining,
@@ -255,21 +281,24 @@ class App:
         )
 
     def _load_highscores(self, config_path: str) -> HighscoreManager:
+        """Try the default filename if the configured one is unsafe."""
         try:
             manager = HighscoreManager(
                 self.config.highscore_filename, config_path
             )
         except ValueError as exc:
             print(f"[WARNING] {exc}. Using {DEFAULT_HIGHSCORE_FILENAME}.")
-            manager = HighscoreManager(
-                DEFAULT_HIGHSCORE_FILENAME, config_path
-            )
+            manager = HighscoreManager(DEFAULT_HIGHSCORE_FILENAME, config_path)
         manager.load()
         for warning in manager.warnings:
             print(f"[WARNING] {warning}")
         return manager
 
     def _save_score(self) -> None:
+        """
+        Validate before writing and report failures without closing the
+        menu.
+        """
         try:
             self.manager.add(self.name_screen.name, self.score)
         except ValueError as exc:
@@ -279,6 +308,7 @@ class App:
             print(f"[WARNING] {self.manager.warnings[-1]}")
 
     def _update_best_score(self) -> None:
+        """The manager sorts highest first, so the first entry is the best."""
         if self.manager.scores:
             name, score = self.manager.scores[0]
             self.main_menu.subtitle = f"BEST: {name} - {score}"

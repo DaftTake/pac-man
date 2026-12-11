@@ -1,16 +1,20 @@
-
 DIRECTIONS = ("up", "down", "left", "right")
 
 WINDOW_WIDTH = 1800
 WINDOW_HEIGHT = 960
 
+
 def main(config_path: str = "config.json") -> None:
-    """Show the first level with the real engine."""
+    """
+    Preview the first level directly. The full menu and level loop live in
+    App.
+    """
     from src.config.loader import ConfigLoader
     from src.game.engine import GameEngine
     from src.game.highscores import HighscoreManager
     from src.ui.renderer import Canvas, Renderer
     from src.ui.hud import Hud
+
     loader = ConfigLoader(config_path)
     config = loader.load()
     for warning in loader.warnings:
@@ -20,6 +24,7 @@ def main(config_path: str = "config.json") -> None:
     for warning in highscores.warnings:
         print(f"[WARNING] {warning}")
     from src.maze.adapter import create_maze
+
     maze = create_maze(config.levels[0], config.seed)
     engine = GameEngine(config, maze)
     canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
@@ -31,7 +36,6 @@ def main(config_path: str = "config.json") -> None:
         dt = 0.0
         while not canvas.should_close():
             for key in canvas.poll_keys():
-                # print(f"key: {key}")
                 if key in DIRECTIONS:
                     engine.request_direction(key)
                 elif key == "pause":
@@ -47,6 +51,8 @@ def main(config_path: str = "config.json") -> None:
                     engine.cheats.request_skip_level()
             engine.update(dt)
 
+            # Pass both ends of each move so drawing can follow engine
+            # progress.
             player = (engine.previous_player_position, engine.player.position)
             ghosts = [
                 (
@@ -55,7 +61,6 @@ def main(config_path: str = "config.json") -> None:
                 )
                 for ghost in engine.ghosts
             ]
-            # print(f"ghosts: {ghosts}")
             renderer.tick(dt)
             renderer.draw_frame(
                 engine.pellets.pacgums,
@@ -74,8 +79,10 @@ def main(config_path: str = "config.json") -> None:
                 engine.time_remaining,
                 engine.cheats.active_labels(),
             )
+            # Use the time spent on this frame for the next engine update.
             dt = canvas.present()
     finally:
+        # Release the window even if drawing or input raises an error.
         canvas.close()
 
 
