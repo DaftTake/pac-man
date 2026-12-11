@@ -1,26 +1,20 @@
+"""Share ghost movement rules while giving each ghost its own chase target."""
 from enum import Enum, auto
 from src.maze.navigation import can_move, step
 
-# a position contains two coordinates xandy
-# this is a type hint explaining the data it does not contain a position
+
+# A position is an (x, y) pair; this name is only a type hint.
 Position = tuple[int, int]
 
 
-# a ghost must choose a direction when it reaches a junction
-# # (i.e: which direction to choose when reaching a turn)
-# we use this order to make the turning of the ghost predictable
-# if two directions are equally close to the target,
-# the target that appears in this list wins
-
+# Keep equal-distance choices predictable: the first direction wins.
 TURN_ORDER = ("up", "left", "down", "right")
 
-# A ghost cannot turn around and go back from the way it came,
-# this table helps us find the reverse of the current direction
-# example : if ghost moves "up", OPPOSITE["up"] gives us "down"
 
-
+# Find the backward direction for dead ends and requested reversals.
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
+# Convert a direction into a one-cell offset for target prediction.
 DIRECTION_OFFSET = {
     "up": (0, -1),
     "down": (0, 1),
@@ -30,18 +24,18 @@ DIRECTION_OFFSET = {
 
 
 class GhostMode(Enum):
-    """
-    The normal movement modes
-    """
-    # we use enum because only these two modes are valud and also
-    # helps with spelling mistakes
+    """Choose the normal target: pursue the player or head toward a corner."""
+
     CHASE = auto()
     SCATTER = auto()
 
 
 class GhostState(Enum):
     """
-    List the possible conditions of one ghost.
+    Track whether a ghost can move, harm the player or be eaten.
+
+    State is separate from mode so frightened movement can temporarily replace
+    chase or scatter without forgetting the normal target rule.
     """
 
     NORMAL = auto()
@@ -52,29 +46,31 @@ class GhostState(Enum):
 
 class Ghost:
     """
-    Store the data and movement methods shared by all ghosts.
+    Share movement and state changes; subclasses only choose chase targets.
     """
 
     def __init__(self, spawn: Position, scatter_target: Position) -> None:
-        # save the ghosts starting location
-        # when ghost moves and position changes, and spawn helps up reset back
-        # (using reset())
+        """
+        Remember spawn separately from position so movement cannot erase it.
+        """
         self.spawn = spawn
         self.position = spawn
 
-        # this is the corner that ghost escapes to in scatter mode
         self.scatter_target = scatter_target
         self._reverse_pending = False
 
+        # Begin at the corner target to give the player an opening break.
         self.mode = GhostMode.SCATTER
         self.state = GhostState.NORMAL
-        # To prevent immediate reversal we need last direction | None means
-        # Ghost hasn't moved yet
+
+        # None means no previous move, so there is nothing to reverse yet.
         self.direction: str | None = None
 
     def set_mode(self, mode: GhostMode) -> None:
         """
-        Change the mode and request one reverse moment.
+        Change the target rule and request one reversal on the next move.
+
+        Setting the same mode again should not cause another reversal.
         """
         if mode == self.mode:
             return
@@ -84,7 +80,9 @@ class Ghost:
 
     def get_eaten(self) -> None:
         """
-        Return a frightened ghost to spawn and make it wait
+        Send an edible ghost straight to spawn and leave it waiting.
+
+        The engine owns the delay and scoring; this method changes the actor.
         """
         if self.state != GhostState.FRIGHTENED:
             return
@@ -96,14 +94,16 @@ class Ghost:
 
     def respawn(self) -> None:
         """
-        Make a waiting ghost active again
+        Reactivate a waiting ghost when the engine says its delay has ended.
         """
         if self.state == GhostState.WAITING:
             self.state = GhostState.NORMAL
 
     def make_frightened(self) -> None:
         """
-        Make an active ghost frightened
+        Make an active ghost edible and request a turn away.
+
+        Waiting or eaten ghosts must stay inactive until their respawn.
         """
         if self.state in (GhostState.EATEN, GhostState.WAITING):
             return
@@ -114,27 +114,25 @@ class Ghost:
 
     def end_frightened(self) -> None:
         """
-        Return a frightened ghost its normal state.
+        Restore normal state without changing the current chase/scatter mode.
         """
         if self.state == GhostState.FRIGHTENED:
             self.state = GhostState.NORMAL
 
     @property
     def is_dangerous(self) -> bool:
-        """
-        Return True when this ghost can harm the player.
-        """
+        """Only a normal ghost can cost the player a life."""
         return self.state == GhostState.NORMAL
 
     @property
     def is_edible(self) -> bool:
-        """
-        Return True when the player can eat this ghost
-        """
+        """Only a frightened ghost can be captured for points."""
         return self.state == GhostState.FRIGHTENED
 
     def reset(self) -> None:
-        """Return the ghost to its starting position"""
+        """
+        Start fresh at spawn, including scatter mode and no remembered turn.
+        """
         self.position = self.spawn
         self.direction = None
         self._reverse_pending = False
@@ -148,30 +146,29 @@ class Ghost:
         blinky_pos: Position | None = None,
     ) -> Position:
         """
-        Return a chase target
-        Each child class must provide its own target rule
+        Let each subclass supply its chase target.
+
+        Fail here if a new ghost forgets to define its own targeting rule.
         """
         raise NotImplementedError("Each ghost must define its chase target.")
 
     def get_legal_directions(self, grid: list[list[int]]) -> list[str]:
         """
-        Find permitted moves from the current position
+        Check walls, then avoid turning back unless it is the only way out.
+
+        This keeps ghosts moving forward while still letting them leave dead
+        ends. The returned order also decides ties when comparing targets.
         """
-        # check walls before comparing distances.
-        # a nearby target does not make a wall passable
+
         legal = []
-        # This loop checks four directions around one cell. It does not loop
-        # through the entire grid.
+
         for direction in TURN_ORDER:
             if can_move(grid, self.position, direction):
                 legal.append(direction)
 
-        # before the first move, there is no direction to reverse to so
         if self.direction is None:
             return legal
 
-        # now we create a list that contains all legal movements without the
-        # reverse of the current direction
         without_reverse = []
         reverse = OPPOSITE[self.direction]
 
@@ -179,43 +176,37 @@ class Ghost:
             if direction != reverse:
                 without_reverse.append(direction)
 
-        # if this lists exists then it should be returned if atleast one is
-        # available
+        # Prefer forward choices; otherwise keep the dead-end escape route.
         if without_reverse:
             return without_reverse
 
-        # if only a reverse direction is legal then it should be allowed,
-        # so the ghost doesn't get stuck on a dead end
         return legal
 
-    # method needs the maze to check movement and a target to comprase against,
-    # it already has the ghost position through self.position
     def choose_direction(
             self, grid: list[list[int]], target: Position
             ) -> str | None:
         """
-        Choose the permitted next cell closest to the target
+        Choose the legal next cell with the smallest squared target distance.
+
+        This compares immediate choices, not complete paths through the maze. A
+        target may lie outside the maze; only the actual move must be legal.
         """
-        # we must check walls and the reversal rule before comparing distances
+
         legal = self.get_legal_directions(grid)
 
-        # we check the candidates one a time so we keep track of the current
-        # best direction and its distance
         best_direction = None
         best_distance = None
 
         for direction in legal:
-            # inspect a possible next position
             next_position = step(grid, self.position, direction)
-            # for each direction step returns the next cell and we store it in
-            # a local variable
-            # and we calculate how close the candidate is to the target
 
             difference_x = next_position[0] - target[0]
             difference_y = next_position[1] - target[1]
 
+            # Squaring keeps the same distance ranking without a square root.
             distance = difference_x**2 + difference_y**2
 
+            # Strict comparison keeps the first direction when distances tie.
             if best_distance is None or distance < best_distance:
                 best_distance = distance
                 best_direction = direction
@@ -226,7 +217,10 @@ class Ghost:
         self, grid: list[list[int]], player_pos: Position
     ) -> str | None:
         """
-        Select the legal next cell farthest from the player.
+        Choose the legal next cell farthest from the player.
+
+        Frightened ghosts run away from Pac-Man rather than toward a corner.
+        The usual wall and no-reversal rules still apply.
         """
         legal = self.get_legal_directions(grid)
 
@@ -240,7 +234,7 @@ class Ghost:
 
             distance = difference_x**2 + difference_y**2
 
-            # for fleeing a larger distance is better
+            # For fleeing, a larger distance is the better choice.
             if best_distance is None or distance > best_distance:
                 best_distance = distance
                 best_direction = direction
@@ -249,22 +243,22 @@ class Ghost:
 
     def take_forced_reverse(self, grid: list[list[int]]) -> bool:
         """
-        Perform the requested reversal.
-        Return True if the ghost moved.
+        Try the requested reversal once and report whether it moved the ghost.
+
+        This is the exception to the normal no-reversal rule, but it still
+        cannot move through a wall.
         """
+        # Each request is consumed once, even if reversal is blocked.
         if not self._reverse_pending:
             return False
 
-        # consume the request so it happens only once.
         self._reverse_pending = False
 
-        # before the first movement there is no direction to reverse
         if self.direction is None:
             return False
 
         reverse = OPPOSITE[self.direction]
 
-        # check the movement before applying it
         if not can_move(grid, self.position, reverse):
             return False
 
@@ -281,11 +275,15 @@ class Ghost:
         blinky_pos: Position | None = None,
     ) -> None:
         """
-        Select a target, select a direction, and move one cell
+        Choose and apply one cell move; the engine decides when to call this.
+
+        Waiting ghosts do nothing. A forced reversal takes priority, then
+        frightened movement, then the current scatter or chase target.
         """
         if self.state in (GhostState.EATEN, GhostState.WAITING):
             return
-        # a forced reversal uses this complete movement update
+
+        # Reversing already moves one cell; do not move a second time.
         if self.take_forced_reverse(grid):
             return
 
@@ -295,23 +293,21 @@ class Ghost:
             if self.mode == GhostMode.SCATTER:
                 target = self.scatter_target
             else:
-                # ask the ghost object for its target
-                # For example, Blinky, this calls Blinky.choose_target()
-                target = self.choose_target(player_pos, player_direction, blinky_pos)
+                # The subclass supplies its target; movement stays shared.
+                target = self.choose_target(
+                    player_pos, player_direction, blinky_pos
+                )
             direction = self.choose_direction(grid, target)
 
         if direction is None:
             return
 
-        # Only now do we change the movement data.
         self.direction = direction
         self.position = step(grid, self.position, direction)
 
 
 class Blinky(Ghost):
-    """
-    (RED) Chase the player's current cell
-    """
+    """Chase the player directly by targeting the current player cell."""
 
     def choose_target(
         self,
@@ -319,15 +315,12 @@ class Blinky(Ghost):
         player_direction: str | None = None,
         blinky_pos: Position | None = None,
     ) -> Position:
-        # blinky wants to reach the player, we rreturn the player current cell
-        # as the target
+        """Use the player cell without adding any prediction."""
         return player_pos
 
 
 class Pinky(Ghost):
-    """
-    Aim four cells ahead of the player during chase.
-    """
+    """Aim four cells ahead to approach where the player is heading."""
 
     def choose_target(
         self,
@@ -335,7 +328,9 @@ class Pinky(Ghost):
         player_direction: str | None = None,
         blinky_pos: Position | None = None,
     ) -> Position:
-        # before the player picks a direction aim at the current cell
+        """
+        Project the player direction four cells ahead, or use the current cell.
+        """
         if player_direction is None:
             return player_pos
 
@@ -349,9 +344,7 @@ class Pinky(Ghost):
 
 
 class Inky(Ghost):
-    """
-    Use Blinky's position and the player's direction to aim
-    """
+    """Use both the player and Blinky to vary the chase target."""
 
     def choose_target(
         self,
@@ -359,19 +352,23 @@ class Inky(Ghost):
         player_direction: str | None = None,
         blinky_pos: Position | None = None,
     ) -> Position:
-        # Inky needs blinky's position to calculate the offset
+        """
+        Aim two cells ahead of the player, then extend away from Blinky.
+
+        Adding the Blinky-to-ahead offset again doubles that vector. Blinky's
+        position therefore changes the target even if Pac-Man stays still.
+        """
+        # Missing Blinky would silently change Inky into a different AI.
         if blinky_pos is None:
             raise ValueError("Inky needs Blinky's position during chase")
 
-        # with no player direction use the player's current cell as the point
-        # ahead
         ahead_x, ahead_y = player_pos
 
         if player_direction is not None:
             step_x, step_y = DIRECTION_OFFSET[player_direction]
             ahead_x += 2 * step_x
             ahead_y += 2 * step_y
-        # Find the offset from the Blinky to the point ahead
+
         blinky_x, blinky_y = blinky_pos
         offset_x = ahead_x - blinky_x
         offset_y = ahead_y - blinky_y
@@ -380,9 +377,7 @@ class Inky(Ghost):
 
 
 class Clyde(Ghost):
-    """
-    Chase pac-man from a distance and aim for the corner up close.
-    """
+    """Chase from far away and head toward the corner when close."""
 
     def choose_target(
         self,
@@ -390,12 +385,12 @@ class Clyde(Ghost):
         play_direction: str | None = None,
         blinky_pos: Position | None = None,
     ) -> Position:
-        # Measure from Clyde's current cell to Pacman's current cell
+        """Chase at eight cells or more; use the scatter target when closer."""
         difference_x = self.position[0] - player_pos[0]
         difference_y = self.position[1] - player_pos[1]
         distance = difference_x**2 + difference_y**2
 
-        # compared distance and see if they exceed 8 cells away from player
+        # Distance is squared, so compare with 8 squared, which is 64.
         if distance >= 64:
             return player_pos
 
