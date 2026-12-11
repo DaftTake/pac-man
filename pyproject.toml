@@ -16,5 +16,13 @@ dependencies = [
 [tool.uv]
 package = false
 
+[tool.mypy]
+explicit_package_bases = true
+
 [tool.uv.sources]
 mazegenerator = { path = "wheels/mazegenerator-2.1.0-py3-none-any.whl" }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+]
