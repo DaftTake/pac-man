@@ -40,7 +40,12 @@ KEY_NAMES: dict[int, str] = {
 
     pygame.K_c: "cheat",
     pygame.K_i: "invincible",
-    pygame.K_k: "skip",
+    pygame.K_n: "skip",
+
+    pygame.K_RETURN: "enter",
+    pygame.K_KP_ENTER: "enter",
+    pygame.K_SPACE: "space",
+    pygame.K_BACKSPACE: "backspace",
 }
 
 
@@ -112,6 +117,9 @@ class Canvas:
         self._closed: bool = False
         self._keys: list[str] = []
 
+        self._text_mode: bool = False
+        self._chars: list[str] = []
+
         self._images: dict[tuple[str, int, int], Image] = {} # -- 
 
         self._screen = pygame.display.set_mode((width, height))
@@ -123,6 +131,10 @@ class Canvas:
         # 3la hseb system katrje3 wahed l value like hio lwa9et.
         # katrje3 wahed l value li hia time mkihmnach mnin kiabda meis kiahmna vules dail 3 called.
         self._last_frame: float = time.perf_counter()
+
+    # in MLX len(text) * CHAR_WIDTH.
+    def text_width(self, text: str) -> int:
+        return (self._font.size(text)[0]) # w and h we take w
 
     def clear(self, color: Color) -> None: # mlx_clear_window
         self._screen.fill(color) # fill the entire screen with the specified color
@@ -165,6 +177,13 @@ class Canvas:
                 if name is not None:
                     self._keys.append(name)
 
+                if (
+                    self._text_mode
+                    and len(event.unicode) == 1 # handel bottom like Esc empty str...
+                    and event.unicode.isprintable() # like entry or backspace
+                ):
+                    self._chars.append(event.unicode)
+
     def should_close(self) -> bool:
         self._touch()
         return self._closed
@@ -177,6 +196,23 @@ class Canvas:
 
     def close(self) -> None: # close the pygame window and quit pygame
         pygame.quit()
+
+    # i will call this method when i want to start typing text for highscore.
+    def start_text(self) -> None:
+        self._text_mode = True
+        self._chars = []
+
+    def stop_text(self) -> None:
+        self._text_mode = False
+        self._chars = []
+
+    def poll_text(self) -> str:
+        self._touch()
+        text = "".join(self._chars)
+        self._chars = []
+        return text
+
+# ----------------------
 
     def load_image(self, path: str, width: int, height: int) -> Image:
         key = (path, width, height)
@@ -430,7 +466,7 @@ class Renderer:
     def _draw_images(
         self, name: str, px: int, py: int, fallback: Color
     ) -> None:
-        sprite = self.images.get(name)
+        sprite = self.images[name]
         margin = (self.cell_size - self.sprite_size) // 2
         self.canvas.draw_image(sprite, px + margin, py + margin)
 
