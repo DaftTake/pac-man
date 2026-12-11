@@ -59,7 +59,7 @@ class HighscoreManager:
         for entry in data["highscores"]:
             if not isinstance(entry, dict):
                 continue
-            name = entry.get("name")
+            name = entry.get("name", "")
             score = entry.get("score")
             # JSON booleans behave like integers in Python; reject them here.
             if self.valid_name(name) and type(score) is int and score >= 0:
