@@ -2,7 +2,7 @@ Pac-Man by wabbad and msbayihi
 
 Linux x86_64
 Extract the entire ZIP into a folder where you can save files.
-Keep all files and folders together as extracted.
+Keep PacMan, config.json and instructions.txt together.
 Open PacMan or run ./PacMan in a terminal from that folder.
 If the file manager removed the execute permission, run chmod +x PacMan.
 

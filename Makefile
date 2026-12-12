@@ -19,10 +19,8 @@ lint:
 		--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 package:
-	uv run pyinstaller --name PacMan --contents-directory . \
-		--add-data "assets:assets" \
-		--add-data "config.json:." \
-		--add-data "instructions.txt:." \
-		--noconfirm pac-man.py
+	uv run pyinstaller --onefile --name PacMan --distpath dist/release \
+		--add-data "assets:assets" --bootloader-ignore-signals pac-man.py
+	cp config.json instructions.txt dist/release/
 
 .PHONY: install run debug clean lint package
