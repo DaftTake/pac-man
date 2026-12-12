@@ -1,22 +1,34 @@
-# Project notes
+# How we worked together
 
-## Team and integration
+We are wabbad and msbayihi. We worked on the game logic and the display
+at the same time. We used a temporary viewer so we could test the display
+while we were still building the engine.
 
-wabbad and msbayihi worked on the game logic and the display in parallel.
-A temporary viewer let us test the display before the engine was ready.
-We then connected the renderer to the engine and used one movement clock
-for the player and another for the ghosts.
+We outlined the project in Notion and organized our tasks in GitHub Projects.
+We used the [issue threads](https://github.com/DaftTake/pac-man/issues?q=is%3Aissue)
+to share progress and review each other's work. We kept the code and
+commit history in our [GitHub repository](https://github.com/DaftTake/pac-man).
 
-## Problems and decisions
+Our [team notes](team-decisions.md) explain how we split the work and
+why we changed parts of our original plan.
 
-| Problem | Decision | How to check the result |
+| Stage | What we worked out together |
+|---|---|
+| [Planning](team-decisions.md#what-we-planned-in-notion) | Which parts we could build in parallel and what each part needed. |
+| [First maze](team-decisions.md#how-we-built-the-first-playable-maze) | How to use the parser output, place pellets and check walls. |
+| [Engine and display](team-decisions.md#how-we-connected-the-engine-and-the-display) | How to match what we saw on screen with what happened in the game. |
+| [Full game](team-decisions.md#how-we-connected-a-full-game) | How to move between screens, carry progress and save scores. |
+
+## What we noticed during play
+
+| What we saw | What we changed | How we can test it again |
 |---|---|---|
-| A pellet disappeared before the player reached it. | Collect it on arrival. | Move toward a pellet and watch when it disappears. |
-| A ghost could hit the player too early. | Check the visible positions of both characters. | Approach a ghost head on, then pass one in a parallel corridor. |
-| Frightened ghosts stopped between moves. | Give each move twice as much time. | Collect a power pellet and watch the ghosts slow down. |
-| Large mazes took too long to clear. | Use the initial pellet count to set the timer. | Compare the start times of levels 1 and 10. |
+| Pellets disappeared too soon. | We moved collection to the end of each move. | Watch a pellet as Pac-Man approaches it. |
+| Ghosts could hit us too early. | We used the positions we draw on screen to check contact. | Approach a ghost head on, then pass one in the next corridor. |
+| Frightened ghosts stopped between moves. | We doubled the time per move. | Eat a power pellet and watch the ghosts slow down. |
+| We ran out of time on larger mazes. | We based the timer on the starting pellet count. | Compare the starting times on levels 1 and 10. |
 
-## Checks before delivery
+## Our final checklist
 
 - Start a game. Pause it and check that the timer stops.
 - Resume the game. Check that the score and lives stay the same.
