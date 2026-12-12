@@ -8,12 +8,6 @@ Color = tuple[int, int, int]
 # The two cells mark the start and destination of one move.
 Actor = tuple[Position, Position]
 
-GHOST_COLORS: tuple[Color, ...] = (
-    (255, 0, 0),
-    (255, 184, 255),
-    (0, 255, 255),
-    (255, 184, 82),
-)
 
 HUD_HEIGHT = 120
 
@@ -21,8 +15,6 @@ BACKGROUND: Color = (20, 20, 30)
 WALL: Color = (0, 255, 255)
 WALL_THICKNESS = 1
 BLOCKED: Color = (50, 80, 210)
-
-PLAYER_COLOR: Color = (255, 230, 0)
 
 # Map arrows and common keyboard layouts to the same game actions.
 KEY_NAMES: dict[int, str] = {
@@ -489,7 +481,7 @@ class Renderer:
         return [f"ghost_{color}_{leg}", f"eyes_{facing}"]
 
     def _draw_images(
-        self, name: str, px: int, py: int, fallback: Color
+        self, name: str, px: int, py: int
     ) -> None:
         """Center the smaller sprite inside the moving cell outline."""
         sprite = self.images[name]
@@ -510,12 +502,11 @@ class Renderer:
         """
         for index, (actor, state) in enumerate(ghosts):
             px, py = self._adress(actor, progress)
-            color = GHOST_COLORS[index % len(GHOST_COLORS)]
             for name in self._ghost_layers(index, actor, state, power_left):
-                self._draw_images(name, px, py, color)
+                self._draw_images(name, px, py)
         px, py = self._adress(player, player_progress)
         name = self._player_close_open(player)
-        self._draw_images(name, px, py, PLAYER_COLOR)
+        self._draw_images(name, px, py)
 
     def draw_frame(
         self,
