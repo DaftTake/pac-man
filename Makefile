@@ -18,4 +18,11 @@ lint:
 	uv run mypy . --warn-return-any --warn-unused-ignores \
 		--ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
-.PHONY: install run debug clean lint
+package:
+	uv run pyinstaller --name PacMan --contents-directory . \
+		--add-data "assets:assets" \
+		--add-data "config.json:." \
+		--add-data "instructions.txt:." \
+		--noconfirm pac-man.py
+
+.PHONY: install run debug clean lint package
