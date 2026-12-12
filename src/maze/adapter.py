@@ -123,7 +123,7 @@ def create_maze(level: LevelConfig, seed: int) -> MazeData:
 
     # Pick one real seed before generation so this run has a definite layout.
     if seed <= 0:
-        seed = random.randrange(1, 2**30)
+        seed = random.SystemRandom().randrange(1, 2**30)
     try:
         generator = MazeGenerator(
             size=(level.width, level.height),
