@@ -456,6 +456,11 @@ The [project management directory](project_management/) contains our
 decisions and a list of checks for the game.
 
 ## Resources
+[The inspo behind the OG pacman ghost AI](https://www.youtube.com/watch?v=ataGotQ7ir8)
+
+[The Manhattan distance](https://www.youtube.com/watch?v=n83zOX5WCCI)
+
+[The OG PacMan](https://freepacman.org/)
 
 ### Use of AI
 
