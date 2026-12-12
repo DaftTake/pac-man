@@ -6,7 +6,7 @@ class Player:
     """Keep the requested turn separate from the direction we can move now."""
 
     def __init__(self, spawn: Position, lives: int) -> None:
-        # Keep the starting cell even after position changes.
+        """Start at spawn with the given lives and no queued turn."""
         self.spawn: Position = spawn
         self.position: Position = spawn
         self.direction: str | None = None
@@ -53,8 +53,3 @@ class Player:
         self.position = self.spawn
         self.direction = None
         self.next_direction = None
-
-    @property
-    def is_alive(self) -> bool:
-        """Read the current life count instead of tracking another flag."""
-        return self.lives > 0

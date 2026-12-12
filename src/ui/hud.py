@@ -1,9 +1,7 @@
-from src.ui.renderer import Canvas, HUD_HEIGHT, Color
+from src.ui.renderer import Canvas, Color
 from src.ui.renderer import PATH_IMAGES, Image
 import math
 
-BACKGROUND_COLOR = (12, 12, 20)
-SEPARATOR_COLOR = (60, 60, 90)
 TEXT_COLOR = (249, 160, 3)
 VALUE_COLOR = (255, 255, 255)
 WARNING_COLOR = (255, 0, 19)
@@ -14,14 +12,12 @@ KEY_Y = 30
 VALUE_Y = 66
 TIME_TO_WARNING = 10
 
-LINE_THICKNESS = 2
-
 SCORE = 0
 LIVES = 1
 LEVEL = 2
 TIME = 3
 
-CHEAT_MODE_COLORE: Color = (255, 200, 0)
+CHEAT_MODE_COLOR: Color = (255, 200, 0)
 ICON_SIZE = 36
 ICON_GAP = 12
 ICON_Y = 58
@@ -35,9 +31,8 @@ class Hud:
     """
 
     def __init__(self, canvas: Canvas) -> None:
+        """Set the column width and load the life icon once."""
         self.canvas: Canvas = canvas
-        self.width: int = canvas.width
-        self.height: int = HUD_HEIGHT
         self.column_width: int = canvas.width // COLUMNS
 
         self.icon: Image = canvas.load_image(
@@ -82,7 +77,7 @@ class Hud:
 
         x = TIME * self.column_width + MARGIN
         text = "CHEAT: " + ", ".join(cheats)
-        self.canvas.draw_text(text, x, CHEAT_Y, CHEAT_MODE_COLORE)
+        self.canvas.draw_text(text, x, CHEAT_Y, CHEAT_MODE_COLOR)
 
     def draw_all(
         self,

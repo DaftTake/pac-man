@@ -12,6 +12,7 @@ class Pellets:
         pacgums: list[Position],
         super_pacgums: list[Position],
     ) -> None:
+        """Copy both lists into sets so each cell counts only once."""
         self.pacgums: set[Position] = set(pacgums)
         self.super_pacgums: set[Position] = set(super_pacgums)
 

@@ -40,7 +40,6 @@ class GhostState(Enum):
 
     NORMAL = auto()
     FRIGHTENED = auto()
-    EATEN = auto()
     WAITING = auto()
 
 
@@ -103,9 +102,9 @@ class Ghost:
         """
         Make an active ghost edible and request a turn away.
 
-        Waiting or eaten ghosts must stay inactive until their respawn.
+        Waiting ghosts stay inactive until they respawn.
         """
-        if self.state in (GhostState.EATEN, GhostState.WAITING):
+        if self.state == GhostState.WAITING:
             return
 
         self.state = GhostState.FRIGHTENED
@@ -118,16 +117,6 @@ class Ghost:
         """
         if self.state == GhostState.FRIGHTENED:
             self.state = GhostState.NORMAL
-
-    @property
-    def is_dangerous(self) -> bool:
-        """Only a normal ghost can cost the player a life."""
-        return self.state == GhostState.NORMAL
-
-    @property
-    def is_edible(self) -> bool:
-        """Only a frightened ghost can be captured for points."""
-        return self.state == GhostState.FRIGHTENED
 
     def reset(self) -> None:
         """
@@ -280,7 +269,7 @@ class Ghost:
         Waiting ghosts do nothing. A forced reversal takes priority, then
         frightened movement, then the current scatter or chase target.
         """
-        if self.state in (GhostState.EATEN, GhostState.WAITING):
+        if self.state == GhostState.WAITING:
             return
 
         # Reversing already moves one cell; do not move a second time.

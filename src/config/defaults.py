@@ -40,8 +40,6 @@ MIN_LEVEL_SIZE: int = 11
 MAX_LEVEL_WIDTH: int = 31
 MAX_LEVEL_HEIGHT: int = 29
 
-SUPER_PACGUM_COUNT: int = 4
-
 # The loader uses these keys to decide which settings it recognizes.
 DEFAULT_CONFIG: Dict[str, Any] = {
     "highscore_filename": DEFAULT_HIGHSCORE_FILENAME,

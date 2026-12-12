@@ -48,7 +48,7 @@ class GameEngine:
         self.cheats = CheatMode()
 
         self.MOVE_INTERVAL = 0.25
-        self.GHOST_INTERVAL = 0.31
+        self.GHOST_INTERVAL = 0.50
         self.ghost_move_interval = self.GHOST_INTERVAL
         self.POWER_DURATION = 6.0
         self.GHOST_RES_DELAY = 5.0

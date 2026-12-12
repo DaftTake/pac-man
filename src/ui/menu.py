@@ -24,7 +24,7 @@ TEXT_BACK_COLOR = (150, 150, 180)
 
 FIRST_COLOR: Color = (255, 255, 0)
 TEXT_COLOR: Color = (255, 255, 255)
-EMPTY_MESSAGE = "NO Scores yet, kon nta hio lawel!!"
+EMPTY_MESSAGE = "No scores yet. Be the first!"
 
 BACK_KEYS = ("enter", "space", "pause")
 Line = tuple[str, Color]
@@ -38,7 +38,7 @@ HINT_TEXT = (
 )
 
 SAVE_TEXT = "Press Enter to save"
-WAIT_TEXT = "Type at leadt 3 characters!"
+WAIT_TEXT = f"Type at least {MIN_NAME_LENGTH} characters!"
 
 SPACE_FOR_BACK_MESSAGE = 120
 INSTRUCTIONS_IMAGE = "ui_instructions"
@@ -51,7 +51,7 @@ def load_asset(canvas: Canvas, name: str, size: tuple[int, int]) -> Image:
     return canvas.load_image(path, size[0], size[1])
 
 
-def draw_guid_text(canvas: Canvas) -> None:
+def draw_guide_text(canvas: Canvas) -> None:
     """Center the same return hint below both scores and instructions."""
     width = canvas.text_width(TEXT_FOR_BACK)
     canvas.draw_text(
@@ -88,7 +88,7 @@ class ButtonMenu:
         title_size: tuple[int, int] = TITLE_SIZE,
         escape_action: str | None = None,
     ) -> None:
-
+        """Load the menu images and select the first action."""
         self.canvas: Canvas = canvas
         self.title_size: tuple[int, int] = title_size
         # Keep actions in image order so one index selects both.
@@ -110,6 +110,7 @@ class ButtonMenu:
         )
 
     def _load(self, name: str, size: tuple[int, int]) -> Image:
+        """Load a menu image at the requested size on this canvas."""
         return load_asset(self.canvas, name, size)
 
     def reset(self) -> None:
@@ -184,7 +185,8 @@ class TextScreen:
         canvas: Canvas,
         title: str,
     ) -> None:
-        self.cavas: Canvas = canvas
+        """Load the title before the app supplies the score list."""
+        self.canvas: Canvas = canvas
         self.lines: list[Line] = []
         self.title_image: Image = load_asset(canvas, title, SCREEN_TITLE_SIZE)
 
@@ -196,12 +198,14 @@ class TextScreen:
         self.lines = list(lines)
 
     def handle_key(self, key: str) -> str | None:
+        """Return the back action if the player closes the scores."""
         if key in BACK_KEYS:
             return "back"
         return None
 
     def draw(self) -> None:
-        canvas = self.cavas
+        """Center the score list between the title and the return hint."""
+        canvas = self.canvas
         title_w, title_h = SCREEN_TITLE_SIZE
 
         canvas.clear(BACKGROUND)
@@ -217,7 +221,7 @@ class TextScreen:
             # Even an empty line takes up a row.
             y += LINE_HEIGHT
 
-        draw_guid_text(canvas)
+        draw_guide_text(canvas)
 
 
 class NameEntryScreen:
@@ -228,6 +232,7 @@ class NameEntryScreen:
     def __init__(
         self, canvas: Canvas, is_valid: Callable[[str], bool]
     ) -> None:
+        """Keep the name validator and load both end screens."""
         self.canvas: Canvas = canvas
         self.is_valid = is_valid
         self.text: str = ""
@@ -279,6 +284,7 @@ class NameEntryScreen:
         return None
 
     def draw(self) -> None:
+        """Show the result, typed name and when the player can save."""
         canvas = self.canvas
         title_w, title_h = SCREEN_TITLE_SIZE
 
@@ -305,8 +311,8 @@ class NameEntryScreen:
         Measure the rendered width because letters can have different
         widths.
         """
-        wodth = self.canvas.text_width(text)
-        self.canvas.draw_text(text, (self.canvas.width - wodth) // 2, y, color)
+        width = self.canvas.text_width(text)
+        self.canvas.draw_text(text, (self.canvas.width - width) // 2, y, color)
 
 
 class ImageScreen:
@@ -315,16 +321,19 @@ class ImageScreen:
     def __init__(
         self, canvas: Canvas, name: str, size: tuple[int, int]
     ) -> None:
+        """Load the instructions once at the requested size."""
         self.canvas: Canvas = canvas
         self.size: tuple[int, int] = size
         self.image: Image = load_asset(canvas, name, size)
 
     def handle_key(self, key: str) -> str | None:
+        """Return the back action if the player closes the guide."""
         if key in BACK_KEYS:
             return "back"
         return None
 
     def draw(self) -> None:
+        """Show the instructions and the keys that return to the menu."""
         canvas = self.canvas
         width, height = self.size
         top = (canvas.height - height) // 2
@@ -335,4 +344,4 @@ class ImageScreen:
             (canvas.width - SPACE_FOR_BACK_MESSAGE - width) // 2,
             max(top, 0),
         )
-        draw_guid_text(canvas)
+        draw_guide_text(canvas)
