@@ -127,6 +127,10 @@ class ConfigLoader:
             if not isinstance(value, int) or isinstance(value, bool):
                 return False
 
+        # lives must started by 3 lives min.
+        if key == "lives" and value < 3:
+            return False
+
         if isinstance(default, str):
             if not isinstance(value, str):
                 return False
