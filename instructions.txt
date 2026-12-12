@@ -1,0 +1,20 @@
+Pac-Man by wabbad and msbayihi
+
+Linux x86_64
+Extract the entire ZIP into a folder where you can save files.
+Keep all files and folders together as extracted.
+Open PacMan or run ./PacMan in a terminal from that folder.
+If the file manager removed the execute permission, run chmod +x PacMan.
+
+Use Up and Down to select a menu item. Press Enter to confirm.
+Move with the arrow keys, WASD or ZQSD. Press P or Escape to pause.
+Collect all the pellets. Power pellets let you catch ghosts for six seconds.
+After a win or loss, type a name of 3 to 10 characters and press Enter.
+For review, press C to enable cheats, I for protection or N to skip a level.
+
+Edit config.json before launch to change lives, level_max_time (base seconds),
+points, the first maze seed or the level sizes. Larger mazes get more time.
+Use widths from 11 to 31 and heights from 11 to 29.
+To use another file, run ./PacMan custom.json.
+Scores are saved beside the selected config. Back up highscores.json before
+replacing the game folder.
