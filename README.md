@@ -60,6 +60,17 @@ python3 pac-man.py config.json
 | `make lint` | Run Flake8 and mypy. |
 | `make clean` | Remove Python and mypy caches. |
 
+### Build the Linux package
+
+On Linux x86_64, run `sh package.sh` from the project directory.
+The script uses uv to install the locked dependencies. PyInstaller bundles
+the Python runtime, game code, libraries and images. The script adds
+`config.json` and [PLAY.txt](PLAY.txt) to the package.
+
+Upload `dist/PacMan-linux-x86_64.zip` as a Linux download on itch.io.
+Extract the full archive into a writable directory to test it.
+Run `./PacMan` from that directory. Keep the `_internal` directory beside it.
+
 ### Controls
 
 | Key | Action |
@@ -211,68 +222,156 @@ to the main menu.
 
 ## Implementation
 
-### Game loop and movement
+In our game, a **movement tick** is the moment when the engine checks
+whether a character can move to the next cell. A **frame** is one image
+we draw on the screen.
 
-The app reads the keys, updates the engine and draws one frame.
-The engine uses the elapsed time between frames to control movement.
+For example, Pac-Man takes 0.25 seconds to cross one cell. At 60 frames
+per second, we draw about 15 frames during that move. Each frame shows
+Pac-Man a little farther along. At the next movement tick, the engine
+checks which way he can go next.
 
-Pac-Man takes 0.25 seconds to move one cell. A ghost takes 0.27 seconds.
-Separate timers let us change the speed of the ghosts without changing
-the speed of Pac-Man.
+Our first engine used one shared movement timer. On each tick, Pac-Man
+and all four ghosts could move one cell. This made the first version easy
+to test. But if Pac-Man stopped just after a tick, the player could press
+a key and still have to wait for the next tick.
 
-We store the requested turn separately from the current direction.
-If you press a key before a corner, Pac-Man continues straight until the
-turn is possible. If Pac-Man has stopped, a valid move starts immediately.
+We kept one game loop and gave Pac-Man and the ghosts **independent
+movement timers**. All four ghosts share the second timer. Each frame,
+the [engine](src/game/engine.py) uses the time since the previous frame
+(**delta time**, or `dt`) to advance the timers.
 
-### Pellet collection and contact
+| Who moves | Time to cross one cell |
+|---|---:|
+| Pac-Man | 0.25 seconds |
+| Normal ghost | 0.31 seconds |
+| Frightened ghost | 0.62 seconds |
 
-The engine selects the destination cell before the sprite arrives.
-At first, the pellet disappeared as soon as the engine selected that cell.
-We moved pellet collection to the end of the move.
+A stopped player can now start a valid move as soon as we receive the key
+press. We also use **input buffering**. If you press Up just before a
+corner, we remember that request. Pac-Man keeps moving straight and takes
+the turn when the passage opens.
 
-The same timing problem affected contact with ghosts. We now calculate
-where each sprite is between its start cell and its destination.
+### How we draw smooth movement
 
-For example, halfway from cell (2, 3) to cell (3, 3), the player is at
-(2.5, 3). The engine uses this position to check for contact.
+The maze uses whole cells. If we draw Pac-Man only at the new cell on
+each tick, he appears to jump. We keep both the start cell and the
+destination so we can draw the positions between them.
 
-The contact limit is 0.65 cells between the centers of the sprites.
-We compare squared distances to avoid a square root calculation.
+We use **linear interpolation** (often called **lerp**). We divide the
+elapsed movement time by the time for one move. The result tells us what
+fraction of the distance to draw.
 
-### Ghost movement
+For example, Pac-Man moves right from `(2, 3)` to `(3, 3)`.
 
-All four ghosts use the same rules for walls and turns. Each ghost has
-a different method to select a target.
+| Time since the move started | Progress | Position we draw, in cells |
+|---|---:|---|
+| 0 seconds | 0% | (2, 3) |
+| 0.10 seconds | 40% | (2.4, 3) |
+| 0.25 seconds | 100% | (3, 3) |
 
-| Ghost | How the ghost selects a target |
+The [renderer](src/ui/renderer.py) converts the two cells to pixels and
+uses this progress to draw each frame. We collect a pellet at 100%.
+When we collected it as soon as we chose the destination, it disappeared
+before Pac-Man reached it.
+
+### How each ghost picks a target
+
+We gave the four [ghosts](src/entities/ghosts.py) the same movement rules.
+Each ghost has its own rule for choosing a **target tile**. The target
+gives the ghost a point to aim for. It can even be outside the maze.
+The next move must still be legal.
+
+For the first three seconds of a level or after a respawn from player
+death, each ghost aims for its own corner. We call this **scatter mode**.
+The ghosts then enter **chase mode** and use these rules.
+
+| Ghost | How we calculate the chase target |
 |---|---|
-| Blinky | Aims at the player's cell. |
-| Pinky | Aims four cells ahead of the player. |
-| Inky | Finds a point two cells ahead of the player. It doubles the distance from Blinky to that point in the same direction. |
-| Clyde | Chases the player from eight cells away or more. At shorter distances, it heads for its corner. |
+| Blinky | Use Pac-Man's current grid position. |
+| Pinky | Start at Pac-Man's cell and move the target four cells in his direction. |
+| Inky | Find the point two cells ahead of Pac-Man. From Blinky, go to that point and repeat the same displacement once more. |
+| Clyde | Aim at Pac-Man if he is at least eight cells away. Otherwise, aim at Clyde's corner. |
 
-The ghosts start in scatter mode for three seconds. They head toward their
-corners to give the player time to move. Then they chase the player.
-The same sequence starts again after the player loses a life.
+For example, suppose Pac-Man is at `(5, 4)` and moves right. Blinky is
+at `(3, 2)`. The point two cells ahead is `(7, 4)`. From Blinky, that is
+four cells right and two down. Inky adds the same offset to `(7, 4)`
+and aims at `(11, 6)`.
 
-Each ghost checks the cells it can enter next. It selects the cell closest
-to its target. This lets the ghost make a decision at each turn without
-a search through the full maze.
+We save Blinky's position before any ghost moves. This way, Inky gets
+the same information regardless of which ghost we update first.
 
-A ghost can turn back at a dead end. A change of mode or a power pellet
-can also cause a turn back.
+### How a ghost scores its next move
 
-### Power pellets
+We use a **greedy** rule. The ghost compares the cells it can enter in
+one move. It does not search for the shortest route through the maze.
 
-A power pellet makes active ghosts edible for six seconds. Each frightened
-ghost selects the next available cell farthest from the player.
+1. Check up, left, down and right, in that order.
+2. Reject cells outside the maze and cells with all four walls closed.
+3. Check both sides of the passage. For a move to the right, the current
+   cell's east wall and the next cell's west wall must both be open.
+4. Remove the reverse direction if another move is possible.
+5. Give each remaining cell a temporary score based on its distance to
+   the target. Choose the lowest score.
 
-At first, we made the ghosts skip every other move. They appeared to stop
-between moves. We changed the time for one move from 0.27 to 0.54 seconds.
-The ghosts now move at half speed with a continuous animation.
+We use **squared Euclidean distance**. We square the horizontal and
+vertical gaps and add them. A square root would give the same ranking.
+We calculate these scores again at each step. They do not affect the
+player's points.
+
+Suppose a ghost is at `(4, 4)`, moving right toward a target at `(7, 3)`.
+A wall blocks the passage to the right.
+
+| Direction | Next cell | Result |
+|---|---|---|
+| Up | (4, 3) | 3² + 0² = **9** |
+| Left | (3, 4) | Excluded because it turns back |
+| Down | (4, 5) | 3² + 2² = **13** |
+| Right | (5, 4) | Blocked by a wall, so it gets no score |
+
+The ghost moves **up**. If we open the right passage, that cell scores
+2² + 1² = **5**, so the ghost moves **right** instead.
+
+If two scores are equal, the first direction in the check order wins.
+This is our **tie-breaking rule**. A ghost can turn back at a dead end.
+A mode change or a power pellet can also request a single reversal.
+We still check the wall before we allow that move.
+
+### How we detect contact between characters
+
+At first, we compared grid positions. This could cost the player a life
+too early because the engine already held the destination cell.
+Waiting for the two centers to meet made the sprites overlap too much.
+
+We now use **circular hitboxes**. We calculate the position of each
+character with the same progress we use for drawing. We then measure the
+gap between their centers in cells. The two hitboxes touch when this gap
+is **0.65 cells or less**. That limit represents the two radiuses added
+together.
+
+We use the same squared distance calculation as the ghosts. Here we
+compare it with `0.65²`. For example, centers at `(2.4, 3)` and `(3, 3)`
+are 0.6 cells apart. That counts as contact even between movement ticks.
+
+We split a frame into smaller time steps of at most 1/128 of a second.
+This technique is called **substepping**. It reduces the risk of two
+characters passing through each other between contact checks.
+
+### Power pellets and ghost speed
+
+A power pellet makes active ghosts edible for six seconds. A frightened
+ghost scores legal moves against Pac-Man's position and chooses the
+**highest** score to move away. In the example above, it would move down
+if Pac-Man were at the target and no reversal was pending.
+
+We first slowed ghosts by skipping every other tick. They visibly stopped
+between moves. Now we double the time for each move and keep the fraction
+already covered. A ghost halfway across a cell stays halfway across when
+its speed changes.
 
 When you catch a ghost, it returns to its corner and waits five seconds.
-If the power effect is still active, the ghost is edible when it returns.
+Each ghost has its own return timer. If the power effect is still active
+when the ghost returns, you can catch it again.
 
 ### Level timer and progress
 
@@ -358,8 +457,10 @@ decisions and a list of checks for the game.
 
 ## Resources
 
-
-
 ### Use of AI
+
+We used AI to help with testing the code, explain why Pac-Man jumped between
+cells instead of moving smoothly, and summarize our GitHub issue discussions
+for the project management notes.
 
 
