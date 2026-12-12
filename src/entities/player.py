@@ -53,8 +53,3 @@ class Player:
         self.position = self.spawn
         self.direction = None
         self.next_direction = None
-
-    @property
-    def is_alive(self) -> bool:
-        """Read the current life count instead of tracking another flag."""
-        return self.lives > 0
