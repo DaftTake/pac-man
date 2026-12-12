@@ -39,6 +39,7 @@ class ConfigLoader:
     """Collect warnings so one bad setting does not stop the game loading."""
 
     def __init__(self, path: str) -> None:
+        """Store the config path and start with an empty warning list."""
         self.path = Path(path)
         self.warnings: List[str] = []
 

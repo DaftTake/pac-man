@@ -2,6 +2,7 @@ class CheatMode:
     """Keep ongoing effects and one-time requests together across levels."""
 
     def __init__(self) -> None:
+        """Start each game with all cheats off."""
         self.enabled: bool = False
         self.invincible: bool = False
         self.skip_level_requested: bool = False

@@ -1,2 +1,7 @@
 __pycache__
-highscores.json
+/.venv/
+/.mypy_cache/
+*.swp
+/build/
+/dist/
+/highscores.json

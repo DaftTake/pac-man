@@ -101,6 +101,7 @@ class Canvas:
     """Keep window events, frame timing and pixel operations in one place."""
 
     def __init__(self, width: int, height: int, title: str) -> None:
+        """Open the window and start timing the first frame."""
         pygame.init()
         self.width: int = width
         self.height: int = height
@@ -129,6 +130,7 @@ class Canvas:
         return self._font.size(text)[0]
 
     def clear(self, color: Color) -> None:
+        """Fill the window with the background color for a new frame."""
         self._screen.fill(color)
 
     def new_image(self, width: int, height: int) -> Image:
@@ -148,6 +150,7 @@ class Canvas:
                 image.set_at((px, py), color)
 
     def draw_text(self, text: str, x: int, y: int, color: Color) -> None:
+        """Draw text with its top left corner at pixel (x, y)."""
         image = self._font.render(text, True, color)
         self._screen.blit(image, (x, y))
 
@@ -187,6 +190,7 @@ class Canvas:
                     self._chars.append(event.unicode)
 
     def should_close(self) -> bool:
+        """Read pending events and report a request to close the window."""
         self._touch()
         return self._closed
 
@@ -201,6 +205,7 @@ class Canvas:
         return keys
 
     def close(self) -> None:
+        """Close the window and release Pygame resources."""
         pygame.quit()
 
     def start_text(self) -> None:
@@ -263,6 +268,7 @@ class Canvas:
         return target
 
     def draw_image(self, image: Image, x: int, y: int) -> None:
+        """Place the image with its top left corner at pixel (x, y)."""
         self._screen.blit(image, (x, y))
 
 
@@ -270,8 +276,8 @@ class Renderer:
     """Translate engine cells into pixels and choose sprites for each frame."""
 
     def __init__(self, canvas: Canvas) -> None:
+        """Set up the canvas and leave cell sizes for the first level."""
         self.canvas: Canvas = canvas
-        self.maze: MazeData | None = None
 
         self.cell_size: int = 0
         self.offset_x: int = 0
@@ -304,7 +310,6 @@ class Renderer:
         # Split spare space evenly and leave the HUD above the maze.
         self.offset_x = (self.canvas.width - columns * self.cell_size) // 2
         self.offset_y = HUD_HEIGHT + (area_height - rows * self.cell_size) // 2
-        self.maze = maze
 
         # Use 80 percent of the cell to leave a gap beside the walls.
         self.sprite_size = max(3, self.cell_size * 80 // 100)
@@ -410,7 +415,7 @@ class Renderer:
         margin_y = (self.cell_size - height) // 2
         self.canvas.draw_image(image, px + margin_x, py + margin_y)
 
-    def _adress(self, actor: Actor, progress: float) -> tuple[int, int]:
+    def _actor_pixel(self, actor: Actor, progress: float) -> tuple[int, int]:
         """
         Follow the same fraction of the move as collision detection. Round
         only the final position because the screen needs whole pixels.
@@ -462,7 +467,7 @@ class Renderer:
             leg = "b"
 
         # Waiting ghosts show only eyes while the respawn timer runs.
-        if state in ("waiting"):
+        if state == "waiting":
             return [f"eyes_{facing}"]
 
         if state == "frightened":
@@ -506,6 +511,7 @@ class Renderer:
                 self._draw_images(name, px, py)
         px, py = self._adress(player, player_progress)
         name = self._player_close_open(player)
+        self._draw_images(name, px, py)
         self._draw_images(name, px, py)
 
     def draw_frame(

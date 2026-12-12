@@ -40,7 +40,7 @@ when the cheat controls were ready](https://github.com/DaftTake/pac-man/issues/9
 | Split the work into five folders | We kept configuration, mazes, entities, game rules and the interface in [src](../src/). |
 | List dependencies in `requirements.txt` | We used [pyproject.toml](../pyproject.toml) and [uv.lock](../uv.lock) so we could install the same versions on both machines. |
 | Give the score its own class | We built the class, but the engine now adds points directly. We use a separate manager for scores that must survive a restart. |
-| Replace the temporary viewer with the app | The launcher now starts the app. We kept [viewer.py](../viewer.py) for a quick test of the first level. |
+| Replace the temporary viewer with the app | We removed the viewer once the app could run the engine and display together. |
 
 ## How we built the first playable maze
 

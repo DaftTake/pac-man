@@ -59,17 +59,7 @@ python3 pac-man.py config.json
 | `make debug` | Start the game in the Python debugger. |
 | `make lint` | Run Flake8 and mypy. |
 | `make clean` | Remove Python and mypy caches. |
-
-### Build the Linux package
-
-On Linux x86_64, run `sh package.sh` from the project directory.
-The script uses uv to install the locked dependencies. PyInstaller bundles
-the Python runtime, game code, libraries and images. The script adds
-`config.json` and [PLAY.txt](PLAY.txt) to the package.
-
-Upload `dist/PacMan-linux-x86_64.zip` as a Linux download on itch.io.
-Extract the full archive into a writable directory to test it.
-Run `./PacMan` from that directory. Keep the `_internal` directory beside it.
+| `make package` | Build the playable Linux game in `dist/release/`. |
 
 ### Controls
 
@@ -244,8 +234,8 @@ the [engine](src/game/engine.py) uses the time since the previous frame
 | Who moves | Time to cross one cell |
 |---|---:|
 | Pac-Man | 0.25 seconds |
-| Normal ghost | 0.31 seconds |
-| Frightened ghost | 0.62 seconds |
+| Normal ghost | 0.50 seconds |
+| Frightened ghost | 1 second |
 
 A stopped player can now start a valid move as soon as we receive the key
 press. We also use **input buffering**. If you press Up just before a

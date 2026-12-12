@@ -28,6 +28,7 @@ class App:
     """Keep one window for the whole game and one engine per level."""
 
     def __init__(self, config: GameConfig, config_path: str) -> None:
+        """Set up the shared window, saved scores and menu screens."""
         self.config: GameConfig = config
         self.canvas: Canvas = Canvas(WINDOW_WIDTH, WINDOW_HEIGHT, "Pac-Man")
         self.renderer: Renderer = Renderer(self.canvas)
@@ -165,6 +166,7 @@ class App:
         self.pause_menu.draw()
 
     def _step_highscores(self, dt: float, keys: list[str]) -> None:
+        """Show the rankings until the player returns to the menu."""
         for key in keys:
             if self.highscores_screen.handle_key(key) == "back":
                 self._go_to_menu()
@@ -172,6 +174,7 @@ class App:
         self.highscores_screen.draw()
 
     def _step_instructions(self, dt: float, keys: list[str]) -> None:
+        """Show the controls until the player returns to the menu."""
         for key in keys:
             if self.instructions_screen.handle_key(key) == "back":
                 self._go_to_menu()
