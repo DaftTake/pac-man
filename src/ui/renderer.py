@@ -506,10 +506,10 @@ class Renderer:
         while the player keeps moving at full speed.
         """
         for index, (actor, state) in enumerate(ghosts):
-            px, py = self._adress(actor, progress)
+            px, py = self._actor_pixel(actor, progress)
             for name in self._ghost_layers(index, actor, state, power_left):
                 self._draw_images(name, px, py)
-        px, py = self._adress(player, player_progress)
+        px, py = self._actor_pixel(player, player_progress)
         name = self._player_close_open(player)
         self._draw_images(name, px, py)
         self._draw_images(name, px, py)
